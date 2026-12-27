@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Board } from './components/Board'
+import { Minimap } from './components/Minimap'
+import { PlusIcon } from './components/icons'
+import { ProjectScreen } from './components/ProjectScreen'
+import { Toast } from './components/Toast'
+import { displayName, store, useStore } from './store'
+import { navigate, useOpenProject } from './useOpenProject'
+
+export function App() {
+  const { projects, undo, saveFailed } = useStore()
+  const { openId, morphId } = useOpenProject()
+  const [namingId, setNamingId] = useState<string | null>(null)
+  const [board, setBoard] = useState<HTMLElement | null>(null)
+  const boardScroll = useRef(0)
+
+  const open = projects.find((project) => project.id === openId)
+  const openTodos = projects.flatMap((p) => p.todos).filter((todo) => todo.status !== 'done').length
+
+  const createProject = () => {
+    const id = store.addProject()
+    setNamingId(id)
+    if (open) navigate(id)
+  }
+  const finishNaming = useCallback(() => setNamingId(null), [])
+
+  useEffect(() => {
+    document.title = open ? `${displayName(open)} – That's a lot` : "That's a lot"
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      const target = event.target as HTMLElement
+      // The first Escape leaves the field being edited, the next one zooms out.
+      if (target.matches('textarea, input:not([type=checkbox])')) target.blur()
+      else navigate(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open])
+
+  return (
+    <div className="app">
+      {open ? (
+        <ProjectScreen
+          key={open.id}
+          project={open}
+          naming={open.id === namingId}
+          onNamed={finishNaming}
+        />
+      ) : (
+        <Board
+          projects={projects}
+          morphId={morphId}
+          namingId={namingId}
+          onNamed={finishNaming}
+          onCreate={createProject}
+          onElement={setBoard}
+          savedScroll={boardScroll}
+        />
+      )}
+
+      <footer className="dock">
+        <p className="tally">
+          <strong>That's a lot</strong>
+          {projects.length > 0 && (
+            <span>
+              {openTodos} open in {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+            </span>
+          )}
+        </p>
+        <Minimap projects={projects} board={board} openId={open?.id ?? null} />
+        {projects.length > 0 && (
+          <button type="button" className="button" onClick={createProject}>
+            <PlusIcon />
+            New project
+          </button>
+        )}
+      </footer>
+
+      <Toast undo={undo} saveFailed={saveFailed} />
+    </div>
+  )
+}

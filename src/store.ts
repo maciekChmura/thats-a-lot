@@ -1,0 +1,189 @@
+import { useSyncExternalStore } from 'react'
+
+export type Status = 'doing' | 'todo' | 'done'
+export type Todo = { id: string; text: string; status: Status }
+export type View = 'todos' | 'notes'
+export type Project = {
+  id: string
+  name: string
+  hue: number
+  /** Which side the project's column shows on the board. */
+  view: View
+  notes: string
+  todos: Todo[]
+}
+
+type Snapshot = {
+  projects: Project[]
+  /** The last deletion, while it can still be undone. Never persisted. */
+  undo: { message: string; restore: () => void } | null
+  saveFailed: boolean
+}
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
+
+export const STORAGE_KEY = 'thats-a-lot:v1'
+export const BACKUP_KEY = 'thats-a-lot:unreadable'
+
+// Ordered so that neighbouring projects contrast with each other.
+const HUES = [250, 85, 10, 155, 300, 55, 200, 125]
+
+const newId = () => Math.random().toString(36).slice(2, 12)
+
+export const displayName = (project: Project) => project.name.trim() || 'Untitled project'
+
+function parse(raw: string): Project[] {
+  const data = JSON.parse(raw)
+  if (!Array.isArray(data?.projects)) throw new Error('Unexpected saved data')
+  return data.projects
+}
+
+const insertAt = <T,>(list: T[], index: number, item: T) => [
+  ...list.slice(0, index),
+  item,
+  ...list.slice(index),
+]
+
+export function createStore(storage: StorageLike | null) {
+  let snapshot: Snapshot = { projects: [], undo: null, saveFailed: storage === null }
+  const listeners = new Set<() => void>()
+
+  const emit = (patch: Partial<Snapshot>) => {
+    snapshot = { ...snapshot, ...patch }
+    listeners.forEach((listener) => listener())
+  }
+
+  const save = (projects: Project[], patch: Partial<Snapshot> = {}) => {
+    let saveFailed = false
+    try {
+      if (!storage) throw new Error('No storage')
+      storage.setItem(STORAGE_KEY, JSON.stringify({ projects }))
+    } catch {
+      saveFailed = true
+    }
+    emit({ projects, saveFailed, ...patch })
+  }
+
+  const editProject = (id: string, edit: (project: Project) => Project) =>
+    snapshot.projects.map((project) => (project.id === id ? edit(project) : project))
+
+  const load = (raw: string | null) => {
+    if (raw === null) return emit({ projects: [], undo: null })
+    try {
+      emit({ projects: parse(raw), undo: null })
+    } catch {
+      // Keep the unreadable data: the next save overwrites the main key.
+      try {
+        storage?.setItem(BACKUP_KEY, raw)
+      } catch {
+        emit({ saveFailed: true })
+      }
+    }
+  }
+
+  try {
+    load(storage?.getItem(STORAGE_KEY) ?? null)
+  } catch {
+    emit({ saveFailed: true })
+  }
+
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    /** Takes over what another tab just saved. */
+    load,
+
+    addProject() {
+      const last = snapshot.projects.at(-1)
+      const hue = HUES[(last ? HUES.indexOf(last.hue) + 1 : 0) % HUES.length]!
+      const project: Project = { id: newId(), name: '', hue, view: 'todos', notes: '', todos: [] }
+      save([...snapshot.projects, project])
+      return project.id
+    },
+    updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'notes' | 'view'>>) {
+      save(editProject(id, (project) => ({ ...project, ...patch })))
+    },
+    removeProject(id: string) {
+      const index = snapshot.projects.findIndex((project) => project.id === id)
+      const project = snapshot.projects[index]
+      if (!project) return
+      save(snapshot.projects.toSpliced(index, 1), {
+        undo: {
+          message: `Deleted ${displayName(project)}`,
+          restore: () => save(insertAt(snapshot.projects, index, project), { undo: null }),
+        },
+      })
+    },
+
+    addTodo(projectId: string, text: string) {
+      const todo: Todo = { id: newId(), text, status: 'todo' }
+      save(editProject(projectId, (project) => ({ ...project, todos: [...project.todos, todo] })))
+    },
+    renameTodo(projectId: string, todoId: string, text: string) {
+      save(
+        editProject(projectId, (project) => ({
+          ...project,
+          todos: project.todos.map((todo) => (todo.id === todoId ? { ...todo, text } : todo)),
+        })),
+      )
+    },
+    /** Moves a todo to the end of another section. */
+    moveTodo(projectId: string, todoId: string, status: Status) {
+      save(
+        editProject(projectId, (project) => {
+          const todo = project.todos.find((item) => item.id === todoId)
+          if (!todo) return project
+          const others = project.todos.filter((item) => item !== todo)
+          return { ...project, todos: [...others, { ...todo, status }] }
+        }),
+      )
+    },
+    removeTodo(projectId: string, todoId: string) {
+      const project = snapshot.projects.find((item) => item.id === projectId)
+      const index = project?.todos.findIndex((todo) => todo.id === todoId) ?? -1
+      const todo = project?.todos[index]
+      if (!todo) return
+      save(
+        editProject(projectId, (item) => ({ ...item, todos: item.todos.toSpliced(index, 1) })),
+        {
+          undo: {
+            message: 'Deleted 1 todo',
+            restore: () =>
+              save(
+                editProject(projectId, (item) => ({
+                  ...item,
+                  todos: insertAt(item.todos, index, todo),
+                })),
+                { undo: null },
+              ),
+          },
+        },
+      )
+    },
+
+    dismissUndo() {
+      emit({ undo: null })
+    },
+  }
+}
+
+function browserStorage(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null
+  } catch {
+    return null // Blocked by the browser's privacy settings.
+  }
+}
+
+export const store = createStore(browserStorage())
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) store.load(event.newValue)
+  })
+}
+
+export const useStore = () => useSyncExternalStore(store.subscribe, store.getSnapshot)

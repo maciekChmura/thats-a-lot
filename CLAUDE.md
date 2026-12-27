@@ -1,0 +1,31 @@
+# That's a lot
+
+A project board that lives entirely in the browser: projects sit side by side, each with todos and notes. React + Vite, built to static files for Cloudflare Pages. Data stays in `localStorage`; there is no backend, account or network call, and new features keep it that way.
+
+## Vocabulary
+
+Use these words in code and UI copy.
+
+- **Board**: the main view, one **column** per project, scrolling sideways.
+- **Screen**: one project zoomed in to fill the window, todos left and notes right.
+- **Zoom in / zoom out**: moving between the two. The URL hash (`#/p/<id>`) is the source of truth, so call `navigate()` or link to the hash and let `useOpenProject` do the rest.
+- **Minimap**: the strip of tiles in the bottom **dock**. It is the board's only visible scrollbar.
+- **Todo** status is `doing`, `todo` or `done`, shown as "Doing", "To do" and "Done".
+
+## Data
+
+- `src/store.ts` is the only module that touches `localStorage`. Components read with `useStore()` and change data through `store` methods.
+- People's saved projects exist nowhere else. When the shape of `Project` or `Todo` changes, make `parse` upgrade older data, and add a test that loads the old shape.
+- Deleting happens immediately and offers Undo in a toast, in place of a confirmation dialog.
+- Every open tab shares the same data through the `storage` event, so read current values from the store when writing.
+
+## Styling
+
+- All CSS is in `src/styles.css`. Each project has a `hue`; colours inside a project come from the variables derived from `--hue`, and every colour is a `light-dark()` pair.
+- The zoom animation is a view transition. The column and the screen share `view-transition-name`s through the `.morph` class, and only one element on the page may carry each name.
+- The minimap frame assumes all columns have equal width.
+- The font is self-hosted and covers Polish characters; keep that when changing it.
+
+## Checking a change
+
+Run `npm test` and `npm run build` (the build also type-checks). Neither one sees layout, scrolling or the zoom, so for UI changes also try it in a browser with one project, with about 40 projects, and with a todo list taller than the window.
