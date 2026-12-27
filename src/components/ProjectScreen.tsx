@@ -20,13 +20,13 @@ export function ProjectScreen({ project, naming, onNamed }: Props) {
               <NameInput project={project} autoFocus={naming} onDone={onNamed} />
             </h1>
           </div>
-          <DeleteProject project={project} />
           <a className="button" href={boardHref} title="Zoom out (Esc)">
             Zoom out
           </a>
         </header>
         <TodoList project={project} />
         <Notes project={project} />
+        <DeleteProject project={project} />
       </div>
     </main>
   )

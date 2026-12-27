@@ -805,7 +805,9 @@ svg {
 
 .screen .card {
   /* The list keeps its width from the board, so its text does not rewrap. */
-  grid-template-columns: minmax(0, calc(var(--column) - 2 * var(--inset))) minmax(320px, 1fr);
+  grid-template:
+    auto minmax(0, 1fr) auto /
+    minmax(0, calc(var(--column) - 2 * var(--inset))) minmax(320px, 1fr);
   gap: 22px 24px;
   padding: 28px 28px 28px 30px;
   border-radius: 24px;
@@ -837,7 +839,35 @@ svg {
   border-width: 3px;
 }
 
+/* Below the todos and lined up with them, well away from "Zoom out". */
+.screen .delete {
+  grid-area: 3 / 1;
+  justify-self: start;
+  gap: 10px;
+  height: 38px;
+  margin-top: -8px;
+  padding: 0 10px;
+  font-size: calc(15 * var(--u));
+}
+
+.delete svg {
+  margin-inline: calc(9 * var(--u) - 9px);
+}
+
+/* Steps back until it is wanted. Touch screens can't hover, so there it stays as it is. */
+@media (hover: hover) {
+  .screen .delete {
+    opacity: 0.65;
+    transition: opacity 0.15s;
+  }
+
+  .screen .delete:is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+}
+
 .screen .notes {
+  grid-area: 2 / 2 / 4;
   padding: 28px 44px;
   border-radius: 16px;
   background: var(--well);
@@ -1255,7 +1285,7 @@ svg {
   }
 
   .screen .card {
-    grid-template: auto auto minmax(36dvh, 1fr) / minmax(0, 1fr);
+    grid-template: auto auto minmax(36dvh, 1fr) auto / minmax(0, 1fr);
     padding: 16px 12px 12px;
     overflow-y: auto;
   }
@@ -1274,7 +1304,7 @@ svg {
     line-height: calc(36 * var(--u));
   }
 
-  .screen .button.quiet {
+  .screen-header > .button {
     margin-left: auto;
   }
 
@@ -1284,7 +1314,13 @@ svg {
   }
 
   .screen .notes {
+    grid-area: auto;
     padding: 18px;
+  }
+
+  .screen .delete {
+    grid-area: auto;
+    margin-top: 0;
   }
 
   .dock {

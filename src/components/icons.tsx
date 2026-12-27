@@ -77,3 +77,12 @@ export const ColumnIcon = ({ width }: { width: number }) => (
     <rect strokeWidth="1.6" x={9 - width / 2} y="3" width={width} height="12" rx="2" />
   </Icon>
 )
+
+export const TrashIcon = () => (
+  <Icon>
+    <path
+      strokeWidth="1.6"
+      d="M3.25 5h11.5M7 5V3.6c0-.5.4-.85.85-.85h2.3c.45 0 .85.35.85.85V5M4.6 5l.6 8.7c.05.75.65 1.3 1.4 1.3h4.8c.75 0 1.35-.55 1.4-1.3l.6-8.7"
+    />
+  </Icon>
+)

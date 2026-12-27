@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { displayName, store, type Project } from '../store'
 import { navigate } from '../useOpenProject'
 import { Dialog } from './Dialog'
+import { TrashIcon } from './icons'
 
 /** What disappears along with the project, so nobody deletes more than they meant to. */
 function contents({ todos, notes }: Project) {
@@ -17,7 +18,12 @@ export function DeleteProject({ project }: { project: Project }) {
 
   return (
     <>
-      <button type="button" className="button quiet" onClick={() => dialog.current?.showModal()}>
+      <button
+        type="button"
+        className="button quiet delete"
+        onClick={() => dialog.current?.showModal()}
+      >
+        <TrashIcon />
         Delete project
       </button>
       <Dialog ref={dialog} title={`Delete “${displayName(project)}”?`} text={contents(project)}>
