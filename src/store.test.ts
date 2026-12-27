@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { COLOURS } from './colours'
-import { BACKUP_KEY, STORAGE_KEY, createStore } from './store'
+import { DEFAULT_LOOK } from './look'
+import { BACKUP_KEY, LOOK_KEY, STORAGE_KEY, createStore } from './store'
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial))
@@ -219,4 +220,23 @@ test('files that are not a sound export are rejected', () => {
     file(good, good),
   ]
   for (const raw of bad) expect(() => store.readExport(raw), raw).toThrow()
+})
+
+test('the look survives a reload and stays out of exports', () => {
+  const storage = memoryStorage()
+  const store = createStore(storage)
+  store.addProject()
+  const file = store.exportText()
+  store.setLook({ text: 19 })
+  store.setLook({ width: 560 })
+
+  expect(createStore(storage).getSnapshot().look).toEqual({ text: 19, width: 560 })
+  expect(store.exportText()).toBe(file)
+})
+
+test('an unusable look falls back to the default', () => {
+  for (const raw of ['', 'null', '7', '{"text":"big","width":9000}', '{"text":0}']) {
+    const store = createStore(memoryStorage({ [LOOK_KEY]: raw }))
+    expect(store.getSnapshot().look, raw).toEqual(DEFAULT_LOOK)
+  }
 })

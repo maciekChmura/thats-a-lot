@@ -71,3 +71,9 @@ export const ImportIcon = () => (
     <path strokeWidth="1.6" d="M9 11V3M5.75 6 9 2.75 12.25 6M3 11.75v2.5c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-2.5" />
   </Icon>
 )
+
+export const ColumnIcon = ({ width }: { width: number }) => (
+  <Icon>
+    <rect strokeWidth="1.6" x={9 - width / 2} y="3" width={width} height="12" rx="2" />
+  </Icon>
+)

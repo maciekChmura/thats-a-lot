@@ -18,9 +18,10 @@ type Props = {
   /** The scrolling board, or null while a single project fills the screen. */
   board: HTMLElement | null
   openId: string | null
+  columnWidth: number | null
 }
 
-export function Minimap({ projects, board, openId }: Props) {
+export function Minimap({ projects, board, openId, columnWidth }: Props) {
   const track = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; scroll: number; grabbed: boolean; moved: boolean } | null>(null)
   const suppressClick = useRef(false)
@@ -48,7 +49,7 @@ export function Minimap({ projects, board, openId }: Props) {
       board.removeEventListener('scroll', update)
       observer.disconnect()
     }
-  }, [board, count])
+  }, [board, count, columnWidth])
 
   if (count === 0) return <div />
 

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Backup } from './components/Backup'
 import { Board } from './components/Board'
 import { findColumn } from './components/columns'
 import { PlusIcon } from './components/icons'
+import { LookMenu } from './components/LookMenu'
 import { Minimap } from './components/Minimap'
 import { ProjectScreen } from './components/ProjectScreen'
 import { Toast } from './components/Toast'
@@ -11,7 +12,7 @@ import { displayName, store, useStore } from './store'
 import { navigate, prefersReducedMotion, useOpenProject } from './useOpenProject'
 
 export function App() {
-  const { projects, undo, saveFailed } = useStore()
+  const { projects, undo, saveFailed, look } = useStore()
   const { openId, morphId } = useOpenProject()
   const [namingId, setNamingId] = useState<string | null>(null)
   const [board, setBoard] = useState<HTMLElement | null>(null)
@@ -55,7 +56,15 @@ export function App() {
   }, [open])
 
   return (
-    <div className="app">
+    <div
+      className="app"
+      style={
+        {
+          '--u': `${look.text / 16}px`,
+          '--width': look.width === null ? undefined : `${look.width}px`,
+        } as CSSProperties
+      }
+    >
       {open ? (
         <ProjectScreen
           key={open.id}
@@ -73,6 +82,7 @@ export function App() {
           onImport={pickFile}
           onElement={setBoard}
           savedScroll={boardScroll}
+          columnWidth={look.width}
         />
       )}
 
@@ -84,11 +94,12 @@ export function App() {
                 {openTodos} open in {projects.length}{' '}
                 {projects.length === 1 ? 'project' : 'projects'}
               </p>
+              <LookMenu look={look} />
               <Backup onImport={pickFile} />
             </>
           )}
         </div>
-        <Minimap projects={projects} board={board} openId={open?.id ?? null} />
+        <Minimap projects={projects} board={board} openId={open?.id ?? null} columnWidth={look.width} />
         {projects.length > 0 && (
           <button type="button" className="button primary" onClick={createProject}>
             <PlusIcon />

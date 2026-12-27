@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { parseLook, type Look } from './look'
 
 export type Status = 'doing' | 'todo' | 'done'
 export type Todo = { id: string; text: string; status: Status }
@@ -18,11 +19,13 @@ type Snapshot = {
   /** The last deletion or import, while it can still be undone. Never persisted. */
   undo: { message: string; restore: () => void } | null
   saveFailed: boolean
+  look: Look
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
 export const STORAGE_KEY = 'thats-a-lot:v1'
+export const LOOK_KEY = 'thats-a-lot:look'
 export const BACKUP_KEY = 'thats-a-lot:unreadable'
 
 // Close to the golden angle, so neighbours contrast. It shares no factor with
@@ -88,7 +91,12 @@ const insertAt = <T,>(list: T[], index: number, item: T) => [
 ]
 
 export function createStore(storage: StorageLike | null) {
-  let snapshot: Snapshot = { projects: [], undo: null, saveFailed: storage === null }
+  let snapshot: Snapshot = {
+    projects: [],
+    undo: null,
+    saveFailed: storage === null,
+    look: parseLook(null),
+  }
   const listeners = new Set<() => void>()
 
   const emit = (patch: Partial<Snapshot>) => {
@@ -126,6 +134,7 @@ export function createStore(storage: StorageLike | null) {
 
   try {
     load(storage?.getItem(STORAGE_KEY) ?? null)
+    emit({ look: parseLook(storage?.getItem(LOOK_KEY) ?? null) })
   } catch {
     emit({ saveFailed: true })
   }
@@ -138,6 +147,17 @@ export function createStore(storage: StorageLike | null) {
     },
     /** Takes over what another tab just saved. */
     load,
+    loadLook: (raw: string | null) => emit({ look: parseLook(raw) }),
+
+    setLook(patch: Partial<Look>) {
+      const look = { ...snapshot.look, ...patch }
+      try {
+        storage?.setItem(LOOK_KEY, JSON.stringify(look))
+      } catch {
+        // Only lost on the next visit, unlike a project.
+      }
+      emit({ look })
+    },
 
     addProject() {
       const hue = nextHue(snapshot.projects)
@@ -272,6 +292,7 @@ export const store = createStore(browserStorage())
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEY || event.key === null) store.load(event.newValue)
+    if (event.key === LOOK_KEY || event.key === null) store.loadLook(event.newValue)
   })
 }
 

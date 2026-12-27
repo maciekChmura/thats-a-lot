@@ -7,11 +7,15 @@ import { ArrowDownIcon, ArrowUpIcon, CrossIcon, PlusIcon } from './icons'
 /** How long a ticked todo stays, crossed out, before it moves to Done. */
 const STRIKE_MS = 480
 
-/** Slides rows to their new place whenever the list around them changes. */
-function useGlide(list: RefObject<HTMLElement | null>) {
+/** Slides rows to their new place whenever the todos change. */
+function useGlide(list: RefObject<HTMLElement | null>, todos: Todo[]) {
   const tops = useRef(new Map<string, number>())
+  const last = useRef(todos)
   useLayoutEffect(() => {
     const next = new Map<string, number>()
+    // Rows also move when the text size or column width changes, but then at once.
+    const still = last.current === todos || prefersReducedMotion()
+    last.current = todos
     // Once the list scrolls, the add field is stuck to the bottom and must stay put.
     const scrolls = list.current!.scrollHeight > list.current!.clientHeight
     for (const row of list.current!.querySelectorAll<HTMLElement>('[data-glide]')) {
@@ -19,7 +23,7 @@ function useGlide(list: RefObject<HTMLElement | null>) {
       if (scrolls && row.matches('.add')) continue
       const from = tops.current.get(key)
       next.set(key, row.offsetTop)
-      if (from === undefined || from === row.offsetTop || prefersReducedMotion()) continue
+      if (from === undefined || from === row.offsetTop || still) continue
       row.animate(
         { transform: [`translateY(${from - row.offsetTop}px)`, 'none'] },
         { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
@@ -36,7 +40,7 @@ export function TodoList({ project }: { project: Project }) {
   const done = section('done')
   const id = useId()
   const list = useRef<HTMLDivElement>(null)
-  useGlide(list)
+  useGlide(list, project.todos)
 
   const items = (todos: Todo[]) => (
     <ul>

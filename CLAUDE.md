@@ -12,6 +12,7 @@ Use these words in code and UI copy.
 - **Minimap**: the strip of tiles in the bottom **dock**, with a **frame** over the projects on screen. It is the board's only visible scrollbar.
 - **Todo** status is `doing`, `todo` or `done`, shown as "Doing", "To do" and "Show 3 done".
 - **Handle**: the dots beside a project's name on the board. Dragging them, or pressing the left and right arrow keys on them, moves the project.
+- **Look**: the text size and column width chosen in the dock's "Aa" menu. It belongs to the browser, so it is saved apart from the projects and never exported.
 - **Backup**: the dock's menu to **export** every project to a file and **import** them from one.
 - **Progress**: the small pie beside a project's name, filled by its share of done todos. Clicking it opens the **palette**, the eight colours in `src/colours.ts`.
 
@@ -28,7 +29,8 @@ Use these words in code and UI copy.
 The look is calm: near-white cards on a cool grey page, soft shadows, one typeface (Figtree) and little colour.
 
 - Each project has a `hue`. New projects get one nobody else has; people can then choose another, also one already in use. Colours inside a project come from the variables derived from `--hue`. Colour marks what matters: the progress pie, the headings and the tinted "Doing" block. The card itself carries only a trace of it.
-- `--blue` is for the app's own controls: "New project" and the minimap frame. `--red` is only for the button that confirms deleting or replacing something.
+- Text inside a project is sized in `--u`, one pixel scaled to the chosen text size: `calc(14 * var(--u))`. The dock, menus and dialogs keep fixed sizes. Column width is always `var(--column)`.
+- `--blue` is for the app's own controls: "New project", the minimap frame and sliders. `--red` is only for the button that confirms deleting or replacing something.
 - All CSS is in `src/styles.css`, and every colour is a `light-dark()` pair.
 - The zoom animation is a view transition. The column and the screen share `view-transition-name`s through the `.morph` class, and only one element on the page may carry each name. The todo list has the same width in both, so its text does not rewrap on the way.
 - The minimap frame and dragging a project assume all columns have equal width.

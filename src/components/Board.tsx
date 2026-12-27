@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Project } from '../store'
-import { findColumn } from './columns'
+import { findColumn, measure } from './columns'
 import { PlusIcon } from './icons'
 import { ProjectColumn } from './ProjectColumn'
 import { useReorder } from './useReorder'
@@ -15,11 +15,13 @@ type Props = {
   onElement: (element: HTMLElement | null) => void
   /** Where the board was scrolled to when it was last on screen. */
   savedScroll: RefObject<number>
+  /** The chosen width, or null while it follows the window. */
+  columnWidth: number | null
 }
 
 export function Board(props: Props) {
-  const { projects, morphId, namingId, onNamed, onCreate, onImport, onElement, savedScroll } =
-    props
+  const { projects, morphId, namingId, onNamed, onCreate, onImport, onElement } = props
+  const { savedScroll, columnWidth } = props
   const ref = useRef<HTMLElement>(null)
   const { grab, nudge } = useReorder(ref, projects)
 
@@ -32,6 +34,15 @@ export function Board(props: Props) {
     return () => onElement(null)
     // Only on mount: later scrolling belongs to the user.
   }, [])
+
+  // Keep the same projects in view while their width changes.
+  const step = useRef(0)
+  useLayoutEffect(() => {
+    const board = ref.current!
+    const next = measure(board)?.step ?? 0
+    if (step.current && next) board.scrollLeft *= next / step.current
+    step.current = next
+  }, [columnWidth])
 
   useLayoutEffect(() => {
     if (!namingId) return
