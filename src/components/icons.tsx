@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg
-    width="16"
-    height="16"
-    viewBox="0 0 16 16"
+    width="18"
+    height="18"
+    viewBox="0 0 18 18"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.75"
+    strokeWidth="1.8"
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
@@ -18,26 +18,24 @@ const Icon = ({ children }: { children: ReactNode }) => (
 
 export const PlusIcon = () => (
   <Icon>
-    <path d="M8 3v10M3 8h10" />
+    <path d="M9 3.5v11M3.5 9h11" />
   </Icon>
 )
-export const UpIcon = () => (
+
+export const ArrowUpIcon = () => (
   <Icon>
-    <path d="M8 13V3M4 7l4-4 4 4" />
+    <path d="M9 14.25V3.75M4.5 8.25 9 3.75l4.5 4.5" />
   </Icon>
 )
-export const DownIcon = () => (
+
+export const ArrowDownIcon = () => (
   <Icon>
-    <path d="M8 3v10M4 9l4 4 4-4" />
+    <path d="M9 3.75v10.5M4.5 9.75l4.5 4.5 4.5-4.5" />
   </Icon>
 )
-export const CloseIcon = () => (
+
+export const CrossIcon = () => (
   <Icon>
-    <path d="M4 4l8 8M12 4l-8 8" />
-  </Icon>
-)
-export const ZoomOutIcon = () => (
-  <Icon>
-    <path d="M7 2.500V7H2.500M7 7L2 2M9 13.500V9h4.500M9 9l5 5" />
+    <path d="m4.75 4.75 8.5 8.5M13.25 4.75l-8.5 8.5" />
   </Icon>
 )

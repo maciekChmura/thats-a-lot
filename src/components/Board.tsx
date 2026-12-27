@@ -44,12 +44,20 @@ export function Board(props: Props) {
       onScroll={(event) => {
         if (event.target === ref.current) savedScroll.current = ref.current!.scrollLeft
       }}
+      onWheel={(event) => {
+        // A plain mouse wheel moves along the projects, unless it is over a list that scrolls.
+        if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) || event.ctrlKey) return
+        const list = (event.target as Element).closest('.todos, .notes')
+        if (!list || list.scrollHeight <= list.clientHeight + 1) {
+          ref.current!.scrollLeft += event.deltaY
+        }
+      }}
     >
       {projects.length === 0 && (
         <div className="empty">
           <h1>Nothing on your plate</h1>
           <p>Create a project, then list what you're doing now and what comes next.</p>
-          <button type="button" className="button button-solid" onClick={onCreate}>
+          <button type="button" className="button primary" onClick={onCreate}>
             <PlusIcon />
             New project
           </button>

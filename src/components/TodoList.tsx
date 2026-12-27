@@ -1,7 +1,33 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { store, type Project, type Status, type Todo } from '../store'
-import { CloseIcon, DownIcon, PlusIcon, UpIcon } from './icons'
+import { prefersReducedMotion } from '../useOpenProject'
+import { ArrowDownIcon, ArrowUpIcon, CrossIcon, PlusIcon } from './icons'
+
+/** How long a ticked todo stays, crossed out, before it moves to Done. */
+const STRIKE_MS = 480
+
+/** Slides rows to their new place whenever the list around them changes. */
+function useGlide(list: RefObject<HTMLElement | null>) {
+  const tops = useRef(new Map<string, number>())
+  useLayoutEffect(() => {
+    const next = new Map<string, number>()
+    // Once the list scrolls, the add field is stuck to the bottom and must stay put.
+    const scrolls = list.current!.scrollHeight > list.current!.clientHeight
+    for (const row of list.current!.querySelectorAll<HTMLElement>('[data-glide]')) {
+      const key = row.dataset.glide!
+      if (scrolls && row.matches('.add')) continue
+      const from = tops.current.get(key)
+      next.set(key, row.offsetTop)
+      if (from === undefined || from === row.offsetTop || prefersReducedMotion()) continue
+      row.animate(
+        { transform: [`translateY(${from - row.offsetTop}px)`, 'none'] },
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      )
+    }
+    tops.current = next
+  })
+}
 
 export function TodoList({ project }: { project: Project }) {
   const section = (status: Status) => project.todos.filter((todo) => todo.status === status)
@@ -9,6 +35,8 @@ export function TodoList({ project }: { project: Project }) {
   const next = section('todo')
   const done = section('done')
   const id = useId()
+  const list = useRef<HTMLDivElement>(null)
+  useGlide(list)
 
   const items = (todos: Todo[]) => (
     <ul>
@@ -19,7 +47,7 @@ export function TodoList({ project }: { project: Project }) {
   )
 
   return (
-    <div className="todos">
+    <div ref={list} className="todos">
       <section className="doing" aria-labelledby={`${id}-doing`}>
         <h3 id={`${id}-doing`}>Doing</h3>
         {doing.length > 0 ? items(doing) : <p className="hint">Nothing in progress</p>}
@@ -33,7 +61,10 @@ export function TodoList({ project }: { project: Project }) {
 
       {done.length > 0 && (
         <details className="done">
-          <summary>Done ({done.length})</summary>
+          <summary>
+            <span className="when-closed">Show</span>
+            <span className="when-open">Hide</span> {done.length} done
+          </summary>
           {items(done)}
         </details>
       )}
@@ -49,6 +80,7 @@ function AddTodo({ projectId }: { projectId: string }) {
     <form
       ref={ref}
       className="add"
+      data-glide="add"
       onSubmit={(event) => {
         event.preventDefault()
         if (!text.trim()) return
@@ -77,6 +109,23 @@ function TodoItem({ projectId, todo }: { projectId: string; todo: Todo }) {
   const text = draft ?? todo.text
   const move = (status: Status) => store.moveTodo(projectId, todo.id, status)
 
+  const [ticked, setTicked] = useState(false)
+  useEffect(() => {
+    if (!ticked) return
+    let saved = false
+    const save = () => {
+      if (!saved) store.moveTodo(projectId, todo.id, 'done')
+      saved = true
+    }
+    const timer = setTimeout(save, prefersReducedMotion() ? 0 : STRIKE_MS)
+    window.addEventListener('pagehide', save)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', save)
+      save() // Zooming or switching to notes mid-strike must not lose the tick.
+    }
+  }, [ticked, projectId, todo.id])
+
   const commit = () => {
     if (draft === null) return
     setDraft(null)
@@ -86,15 +135,18 @@ function TodoItem({ projectId, todo }: { projectId: string; todo: Todo }) {
   }
 
   return (
-    <li className="todo">
+    <li className="todo" data-status={ticked ? 'done' : todo.status} data-glide={todo.id}>
       <input
         type="checkbox"
-        checked={todo.status === 'done'}
+        checked={ticked || todo.status === 'done'}
         aria-label={`Done: ${todo.text}`}
-        onChange={(event) => move(event.target.checked ? 'done' : 'todo')}
+        onChange={() => (todo.status === 'done' ? move('todo') : setTicked(true))}
       />
-      {/* The wrapper mirrors the text in CSS so the textarea grows with it. */}
-      <div className="todo-text" data-text={text}>
+      <div className="todo-text">
+        {/* Same text underneath: the textarea grows with it, and it carries the strike. */}
+        <div className="todo-mirror" aria-hidden="true">
+          <span>{text}</span>{' '}
+        </div>
         <textarea
           rows={1}
           value={text}
@@ -110,20 +162,32 @@ function TodoItem({ projectId, todo }: { projectId: string; todo: Todo }) {
       </div>
       <div className="todo-actions">
         {todo.status === 'todo' && (
-          <button type="button" title="Move to Doing" onClick={() => move('doing')}>
-            <UpIcon />
-            <span className="visually-hidden">Move to Doing: {todo.text}</span>
+          <button
+            type="button"
+            title="Move to Doing"
+            aria-label={`Move to Doing: ${todo.text}`}
+            onClick={() => move('doing')}
+          >
+            <ArrowUpIcon />
           </button>
         )}
         {todo.status === 'doing' && (
-          <button type="button" title="Move back to To do" onClick={() => move('todo')}>
-            <DownIcon />
-            <span className="visually-hidden">Move back to To do: {todo.text}</span>
+          <button
+            type="button"
+            title="Move back to To do"
+            aria-label={`Move back to To do: ${todo.text}`}
+            onClick={() => move('todo')}
+          >
+            <ArrowDownIcon />
           </button>
         )}
-        <button type="button" title="Delete" onClick={() => store.removeTodo(projectId, todo.id)}>
-          <CloseIcon />
-          <span className="visually-hidden">Delete: {todo.text}</span>
+        <button
+          type="button"
+          title="Delete"
+          aria-label={`Delete: ${todo.text}`}
+          onClick={() => store.removeTodo(projectId, todo.id)}
+        >
+          <CrossIcon />
         </button>
       </div>
     </li>

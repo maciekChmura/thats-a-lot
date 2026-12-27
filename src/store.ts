@@ -25,8 +25,16 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 export const STORAGE_KEY = 'thats-a-lot:v1'
 export const BACKUP_KEY = 'thats-a-lot:unreadable'
 
-// Ordered so that neighbouring projects contrast with each other.
-const HUES = [250, 85, 10, 155, 300, 55, 200, 125]
+// Close to the golden angle, so neighbours contrast. It shares no factor with
+// 360, so stepping by it visits every hue before any comes up again.
+const HUE_STEP = 137
+
+function nextHue(projects: Project[]) {
+  const used = new Set(projects.map((project) => project.hue))
+  let hue = ((projects.at(-1)?.hue ?? 230 - HUE_STEP) + HUE_STEP) % 360
+  for (let tries = 0; used.has(hue) && tries < 360; tries++) hue = (hue + HUE_STEP) % 360
+  return hue
+}
 
 const newId = () => Math.random().toString(36).slice(2, 12)
 
@@ -35,7 +43,13 @@ export const displayName = (project: Project) => project.name.trim() || 'Untitle
 function parse(raw: string): Project[] {
   const data = JSON.parse(raw)
   if (!Array.isArray(data?.projects)) throw new Error('Unexpected saved data')
-  return data.projects
+  const projects: Project[] = []
+  for (const project of data.projects as Project[]) {
+    // Hues used to repeat every eight projects. Now each project has its own.
+    const taken = projects.some(({ hue }) => hue === project.hue)
+    projects.push(taken ? { ...project, hue: nextHue(projects) } : project)
+  }
+  return projects
 }
 
 const insertAt = <T,>(list: T[], index: number, item: T) => [
@@ -97,8 +111,7 @@ export function createStore(storage: StorageLike | null) {
     load,
 
     addProject() {
-      const last = snapshot.projects.at(-1)
-      const hue = HUES[(last ? HUES.indexOf(last.hue) + 1 : 0) % HUES.length]!
+      const hue = nextHue(snapshot.projects)
       const project: Project = { id: newId(), name: '', hue, view: 'todos', notes: '', todos: [] }
       save([...snapshot.projects, project])
       return project.id

@@ -3,6 +3,7 @@ import { displayName, store, type Project, type View } from '../store'
 import { projectHref } from '../useOpenProject'
 import { NameInput } from './NameInput'
 import { Notes } from './Notes'
+import { Progress } from './Progress'
 import { TodoList } from './TodoList'
 
 const VIEWS: { view: View; label: string }[] = [
@@ -24,32 +25,35 @@ export function ProjectColumn({ project, morph, naming, onNamed }: Props) {
       style={{ '--hue': project.hue } as CSSProperties}
       aria-label={name}
     >
-      <h2 className="column-name">
-        {naming ? (
-          <NameInput
-            project={project}
-            autoFocus
-            onDone={(key) => {
-              onNamed()
-              if (key === 'Enter') {
-                // The board already scrolled the whole column into view.
-                const add = ref.current?.querySelector<HTMLElement>('.add input')
-                add?.focus({ preventScroll: true })
-              }
-              if (key === 'Escape' && !project.name) {
-                store.removeProject(project.id)
-                store.dismissUndo()
-              }
-            }}
-          />
-        ) : (
-          <a href={projectHref(project.id)} title={`Zoom in on ${name}`}>
-            {name}
-          </a>
-        )}
-      </h2>
+      <header className="title">
+        <Progress project={project} />
+        <h2>
+          {naming ? (
+            <NameInput
+              project={project}
+              autoFocus
+              onDone={(key) => {
+                onNamed()
+                if (key === 'Enter') {
+                  // The board already scrolled the whole column into view.
+                  const add = ref.current?.querySelector<HTMLElement>('.add input')
+                  add?.focus({ preventScroll: true })
+                }
+                if (key === 'Escape' && !project.name) {
+                  store.removeProject(project.id)
+                  store.dismissUndo()
+                }
+              }}
+            />
+          ) : (
+            <a href={projectHref(project.id)} title={`Zoom in on ${name}`}>
+              {name}
+            </a>
+          )}
+        </h2>
+      </header>
 
-      <div className="panel">
+      <div className="card">
         <fieldset className="toggle">
           <legend className="visually-hidden">Show in {name}</legend>
           {VIEWS.map(({ view, label }) => (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Board } from './components/Board'
-import { Minimap } from './components/Minimap'
 import { PlusIcon } from './components/icons'
+import { Minimap } from './components/Minimap'
 import { ProjectScreen } from './components/ProjectScreen'
 import { Toast } from './components/Toast'
 import { displayName, store, useStore } from './store'
@@ -32,6 +32,8 @@ export function App() {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
+      // Escape closes an open dialog by itself.
+      if (document.querySelector('dialog[open]')) return
       const target = event.target as HTMLElement
       // The first Escape leaves the field being edited, the next one zooms out.
       if (target.matches('textarea, input:not([type=checkbox])')) target.blur()
@@ -64,16 +66,12 @@ export function App() {
 
       <footer className="dock">
         <p className="tally">
-          <strong>That's a lot</strong>
-          {projects.length > 0 && (
-            <span>
-              {openTodos} open in {projects.length} {projects.length === 1 ? 'project' : 'projects'}
-            </span>
-          )}
+          {projects.length > 0 &&
+            `${openTodos} open in ${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`}
         </p>
         <Minimap projects={projects} board={board} openId={open?.id ?? null} />
         {projects.length > 0 && (
-          <button type="button" className="button" onClick={createProject}>
+          <button type="button" className="button primary" onClick={createProject}>
             <PlusIcon />
             New project
           </button>

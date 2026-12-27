@@ -10,7 +10,7 @@ import { navigate, prefersReducedMotion } from '../useOpenProject'
 import { findColumn } from './Board'
 
 const DRAG_THRESHOLD = 4
-const MAX_LINES = 7
+const MAX_LINES = 5
 
 /** One project's width on the board, and where the first project starts. */
 function measure(board: HTMLElement) {
@@ -61,7 +61,9 @@ export function Minimap({ projects, board, openId }: Props) {
   if (count === 0) return <div />
 
   const openIndex = projects.findIndex((project) => project.id === openId)
-  const frame = openId ? { from: openIndex / count, to: (openIndex + 1) / count } : visible
+  const frame = openId
+    ? { from: openIndex / count, to: (openIndex + 1) / count }
+    : visible
 
   /** Pointer position along the row of projects, from 0 to 1. */
   const fractionAt = (clientX: number) => {
@@ -115,8 +117,8 @@ export function Minimap({ projects, board, openId }: Props) {
       behavior: still ? 'auto' : 'smooth',
     })
     // Point out the column even when the board has nowhere left to scroll.
-    column?.querySelector('.panel')?.animate(
-      { outlineColor: ['var(--ink)', 'transparent'] },
+    column?.querySelector('.card')?.animate(
+      { outlineColor: ['var(--accent)', 'transparent'] },
       { duration: 900, easing: 'ease-in' },
     )
   }
@@ -147,7 +149,7 @@ export function Minimap({ projects, board, openId }: Props) {
                 .sort((a, b) => a.status.localeCompare(b.status)) // doing before todo
                 .slice(0, MAX_LINES)
                 .map((todo) => (
-                  <i key={todo.id} className="tile-line" data-status={todo.status} />
+                  <i key={todo.id} data-status={todo.status} />
                 ))}
             </span>
             <span className="tile-name">{displayName(project)}</span>

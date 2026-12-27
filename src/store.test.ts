@@ -23,11 +23,38 @@ test('projects survive a reload', () => {
   expect(createStore(storage).getSnapshot().projects).toEqual(store.getSnapshot().projects)
 })
 
-test('neighbouring projects get different colours', () => {
+test('every project gets its own hue, far from its neighbour', () => {
   const store = createStore(memoryStorage())
   for (let i = 0; i < 20; i++) store.addProject()
+  store.removeProject(store.getSnapshot().projects[4]!.id)
+  for (let i = 0; i < 20; i++) store.addProject()
+
   const hues = store.getSnapshot().projects.map((project) => project.hue)
-  hues.slice(1).forEach((hue, i) => expect(hue).not.toBe(hues[i]))
+  expect(new Set(hues).size).toBe(hues.length)
+  hues.slice(-20).forEach((hue, i, added) => {
+    if (i === 0) return
+    const apart = Math.abs(hue - added[i - 1]!)
+    expect(Math.min(apart, 360 - apart)).toBeGreaterThan(60)
+  })
+})
+
+test('boards saved with repeating hues get a different one for each project', () => {
+  const old = [250, 85, 10, 155, 300, 55, 200, 125, 250, 85].map((hue, i) => ({
+    id: `p${i}`,
+    name: `Project ${i}`,
+    hue,
+    view: 'todos',
+    notes: '',
+    todos: [],
+  }))
+  const storage = memoryStorage({ [STORAGE_KEY]: JSON.stringify({ projects: old }) })
+  const { projects } = createStore(storage).getSnapshot()
+
+  expect(projects.map((project) => project.name)).toEqual(old.map((project) => project.name))
+  expect(projects.slice(0, 8).map((project) => project.hue)).toEqual(
+    old.slice(0, 8).map((project) => project.hue),
+  )
+  expect(new Set(projects.map((project) => project.hue)).size).toBe(10)
 })
 
 test('moving a todo puts it at the end of its new section', () => {
