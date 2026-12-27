@@ -16,6 +16,17 @@ const Icon = ({ children }: { children: ReactNode }) => (
   </svg>
 )
 
+export const GripIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+    {[4, 9, 14].map((y) => (
+      <g key={y}>
+        <circle cx="6.25" cy={y} r="1.35" />
+        <circle cx="11.75" cy={y} r="1.35" />
+      </g>
+    ))}
+  </svg>
+)
+
 export const PlusIcon = () => (
   <Icon>
     <path d="M9 3.5v11M3.5 9h11" />
@@ -37,5 +48,26 @@ export const ArrowDownIcon = () => (
 export const CrossIcon = () => (
   <Icon>
     <path d="m4.75 4.75 8.5 8.5M13.25 4.75l-8.5 8.5" />
+  </Icon>
+)
+
+export const BoxIcon = () => (
+  <Icon>
+    <path
+      strokeWidth="1.6"
+      d="M2.75 3.5h12.5v3H2.75zM3.75 6.5v7c0 .55.45 1 1 1h8.5c.55 0 1-.45 1-1v-7M7.25 9.5h3.5"
+    />
+  </Icon>
+)
+
+export const ExportIcon = () => (
+  <Icon>
+    <path strokeWidth="1.6" d="M9 2.75v8M5.75 7.75 9 11l3.25-3.25M3 11.75v2.5c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-2.5" />
+  </Icon>
+)
+
+export const ImportIcon = () => (
+  <Icon>
+    <path strokeWidth="1.6" d="M9 11V3M5.75 6 9 2.75 12.25 6M3 11.75v2.5c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-2.5" />
   </Icon>
 )

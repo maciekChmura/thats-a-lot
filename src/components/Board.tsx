@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Project } from '../store'
+import { findColumn } from './columns'
 import { PlusIcon } from './icons'
 import { ProjectColumn } from './ProjectColumn'
+import { useReorder } from './useReorder'
 
 type Props = {
   projects: Project[]
@@ -9,17 +11,17 @@ type Props = {
   namingId: string | null
   onNamed: () => void
   onCreate: () => void
+  onImport: () => void
   onElement: (element: HTMLElement | null) => void
   /** Where the board was scrolled to when it was last on screen. */
   savedScroll: RefObject<number>
 }
 
-export const findColumn = (board: HTMLElement, id: string) =>
-  board.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"]`)
-
 export function Board(props: Props) {
-  const { projects, morphId, namingId, onNamed, onCreate, onElement, savedScroll } = props
+  const { projects, morphId, namingId, onNamed, onCreate, onImport, onElement, savedScroll } =
+    props
   const ref = useRef<HTMLElement>(null)
+  const { grab, nudge } = useReorder(ref, projects)
 
   // Coming back from a project: land where the board was, with that project in view.
   useLayoutEffect(() => {
@@ -61,15 +63,21 @@ export function Board(props: Props) {
             <PlusIcon />
             New project
           </button>
+          <button type="button" className="button quiet" onClick={onImport}>
+            Import from a file
+          </button>
         </div>
       )}
-      {projects.map((project) => (
+      {projects.map((project, index) => (
         <ProjectColumn
           key={project.id}
           project={project}
           morph={project.id === morphId}
           naming={project.id === namingId}
           onNamed={onNamed}
+          place={{ index, count: projects.length }}
+          onGrab={grab}
+          onNudge={nudge}
         />
       ))}
     </main>

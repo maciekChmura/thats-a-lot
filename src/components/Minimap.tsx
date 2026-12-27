@@ -7,18 +7,10 @@ import {
 } from 'react'
 import { displayName, type Project } from '../store'
 import { navigate, prefersReducedMotion } from '../useOpenProject'
-import { findColumn } from './Board'
+import { findColumn, measure } from './columns'
 
 const DRAG_THRESHOLD = 4
 const MAX_LINES = 5
-
-/** One project's width on the board, and where the first project starts. */
-function measure(board: HTMLElement) {
-  const column = board.querySelector<HTMLElement>('[data-project]')
-  if (!column) return null
-  const gap = parseFloat(getComputedStyle(board).columnGap) || 0
-  return { step: column.offsetWidth + gap, start: column.offsetLeft - gap / 2 }
-}
 
 type Frame = { from: number; to: number }
 type Props = {

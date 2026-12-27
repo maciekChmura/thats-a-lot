@@ -15,7 +15,7 @@ export type Project = {
 
 type Snapshot = {
   projects: Project[]
-  /** The last deletion, while it can still be undone. Never persisted. */
+  /** The last deletion or import, while it can still be undone. Never persisted. */
   undo: { message: string; restore: () => void } | null
   saveFailed: boolean
 }
@@ -43,14 +43,39 @@ export const displayName = (project: Project) => project.name.trim() || 'Untitle
 function parse(raw: string): Project[] {
   const data = JSON.parse(raw)
   if (!Array.isArray(data?.projects)) throw new Error('Unexpected saved data')
+  // Hues used to repeat every eight projects. Now each project has its own.
+  return withOwnHues(data.projects)
+}
+
+function withOwnHues(list: Project[]) {
   const projects: Project[] = []
-  for (const project of data.projects as Project[]) {
-    // Hues used to repeat every eight projects. Now each project has its own.
+  for (const project of list) {
     const taken = projects.some(({ hue }) => hue === project.hue)
     projects.push(taken ? { ...project, hue: nextHue(projects) } : project)
   }
   return projects
 }
+
+// A file can hold anything, and one bad project would break the board on every
+// visit, so imported projects are checked down to each todo.
+const haveOwnIds = (items: { id: unknown }[]) =>
+  items.every(({ id }) => typeof id === 'string' && /^[\w-]+$/.test(id)) &&
+  new Set(items.map(({ id }) => id)).size === items.length
+
+const isTodo = (todo: Todo) =>
+  typeof todo.text === 'string' && ['doing', 'todo', 'done'].includes(todo.status)
+
+const isProject = (project: Project) =>
+  typeof project.name === 'string' &&
+  typeof project.notes === 'string' &&
+  Number.isFinite(project.hue) &&
+  ['todos', 'notes'].includes(project.view) &&
+  Array.isArray(project.todos) &&
+  project.todos.every(isTodo) &&
+  haveOwnIds(project.todos)
+
+const content = ({ name, notes, todos }: Project) =>
+  JSON.stringify([name, notes, todos.map(({ id, text, status }) => [id, text, status])])
 
 const insertAt = <T,>(list: T[], index: number, item: T) => [
   ...list.slice(0, index),
@@ -119,6 +144,12 @@ export function createStore(storage: StorageLike | null) {
     updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'notes' | 'view'>>) {
       save(editProject(id, (project) => ({ ...project, ...patch })))
     },
+    /** Moves a project to another place on the board. */
+    moveProject(id: string, to: number) {
+      const project = snapshot.projects.find((item) => item.id === id)
+      if (!project) return
+      save(insertAt(snapshot.projects.filter((item) => item !== project), to, project))
+    },
     removeProject(id: string) {
       const index = snapshot.projects.findIndex((project) => project.id === id)
       const project = snapshot.projects[index]
@@ -127,6 +158,47 @@ export function createStore(storage: StorageLike | null) {
         undo: {
           message: `Deleted ${displayName(project)}`,
           restore: () => save(insertAt(snapshot.projects, index, project), { undo: null }),
+        },
+      })
+    },
+
+    /** Every project as the text of a file, in the same shape as the saved data. */
+    exportText: () => JSON.stringify({ projects: snapshot.projects }, null, 2),
+    /**
+     * Reads an exported file without changing anything: which of its projects
+     * are new, and which are here with other content. Throws on any other file.
+     */
+    readExport(raw: string) {
+      const projects = parse(raw)
+      if (projects.length === 0 || !projects.every(isProject) || !haveOwnIds(projects)) {
+        throw new Error('Not an exported file')
+      }
+      const mine = new Map(snapshot.projects.map((project) => [project.id, project]))
+      return {
+        added: projects.filter(({ id }) => !mine.has(id)),
+        changed: projects.filter((project) => {
+          const own = mine.get(project.id)
+          return own && content(own) !== content(project)
+        }),
+      }
+    },
+    /** Puts projects at the end of the board, or in place of the ones with the same id. */
+    importProjects(incoming: Project[]) {
+      const before = new Map(snapshot.projects.map((project) => [project.id, project]))
+      const imported = new Map(incoming.map((project) => [project.id, project]))
+      const kept = snapshot.projects.map((project) => imported.get(project.id) ?? project)
+      const added = incoming.filter(({ id }) => !before.has(id))
+      save(withOwnHues([...kept, ...added]), {
+        undo: {
+          message: `Imported ${incoming.length} ${incoming.length === 1 ? 'project' : 'projects'}`,
+          // Only what the import touched, so changes made since then stay.
+          restore: () =>
+            save(
+              snapshot.projects
+                .filter(({ id }) => !imported.has(id) || before.has(id))
+                .map((project) => (imported.has(project.id) ? before.get(project.id)! : project)),
+              { undo: null },
+            ),
         },
       })
     },

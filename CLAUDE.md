@@ -11,6 +11,8 @@ Use these words in code and UI copy.
 - **Zoom in / zoom out**: moving between the two. The URL hash (`#/p/<id>`) is the source of truth, so call `navigate()` or link to the hash and let `useOpenProject` do the rest.
 - **Minimap**: the strip of tiles in the bottom **dock**, with a **frame** over the projects on screen. It is the board's only visible scrollbar.
 - **Todo** status is `doing`, `todo` or `done`, shown as "Doing", "To do" and "Show 3 done".
+- **Handle**: the dots beside a project's name on the board. Dragging them, or pressing the left and right arrow keys on them, moves the project.
+- **Backup**: the dock's menu to **export** every project to a file and **import** them from one.
 - **Progress**: the small pie beside a project's name, filled by its share of done todos.
 
 ## Data
@@ -18,6 +20,7 @@ Use these words in code and UI copy.
 - `src/store.ts` is the only module that touches `localStorage`. Components read with `useStore()` and change data through `store` methods.
 - People's saved projects exist nowhere else. When the shape of `Project` or `Todo` changes, make `parse` upgrade older data, and add a test that loads the old shape.
 - Deleting a project asks for confirmation in a dialog; deleting a todo happens immediately. Both offer Undo in a toast.
+- An exported file has the same shape as the saved data, so `parse` upgrades both. Import adds projects or, when asked, replaces the ones with the same id; it leaves every other project alone. `readExport` rejects a file with anything unexpected in it, so extend its checks along with the shape.
 - Every open tab shares the same data through the `storage` event, so read current values from the store when writing.
 
 ## Styling
@@ -25,10 +28,10 @@ Use these words in code and UI copy.
 The look is calm: near-white cards on a cool grey page, soft shadows, one typeface (Figtree) and little colour.
 
 - Each project has its own `hue`; colours inside a project come from the variables derived from `--hue`. Colour marks what matters: the progress pie, the headings and the tinted "Doing" block. The card itself carries only a trace of it.
-- `--blue` is for the app's own controls: "New project" and the minimap frame. `--red` is only for the button that confirms a deletion.
+- `--blue` is for the app's own controls: "New project" and the minimap frame. `--red` is only for the button that confirms deleting or replacing something.
 - All CSS is in `src/styles.css`, and every colour is a `light-dark()` pair.
 - The zoom animation is a view transition. The column and the screen share `view-transition-name`s through the `.morph` class, and only one element on the page may carry each name. The todo list has the same width in both, so its text does not rewrap on the way.
-- The minimap frame assumes all columns have equal width.
+- The minimap frame and dragging a project assume all columns have equal width.
 - The font is self-hosted and covers Polish characters; keep that when changing it.
 
 ## Checking a change

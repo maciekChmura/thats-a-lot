@@ -1,6 +1,7 @@
-import { useRef, type CSSProperties } from 'react'
+import { useRef, type CSSProperties, type PointerEvent } from 'react'
 import { displayName, store, type Project, type View } from '../store'
 import { projectHref } from '../useOpenProject'
+import { GripIcon } from './icons'
 import { NameInput } from './NameInput'
 import { Notes } from './Notes'
 import { Progress } from './Progress'
@@ -11,9 +12,18 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'notes', label: 'Notes' },
 ]
 
-type Props = { project: Project; morph: boolean; naming: boolean; onNamed: () => void }
+type Props = {
+  project: Project
+  morph: boolean
+  naming: boolean
+  onNamed: () => void
+  place: { index: number; count: number }
+  onGrab: (event: PointerEvent<HTMLElement>, id: string) => void
+  onNudge: (handle: HTMLElement, id: string, by: -1 | 1) => void
+}
 
-export function ProjectColumn({ project, morph, naming, onNamed }: Props) {
+export function ProjectColumn(props: Props) {
+  const { project, morph, naming, onNamed, place, onGrab, onNudge } = props
   const ref = useRef<HTMLElement>(null)
   const name = displayName(project)
 
@@ -51,6 +61,22 @@ export function ProjectColumn({ project, morph, naming, onNamed }: Props) {
             </a>
           )}
         </h2>
+        {place.count > 1 && (
+          <button
+            type="button"
+            className="handle"
+            title="Drag to move"
+            aria-label={`Move ${name} with the left and right arrow keys, now ${place.index + 1} of ${place.count}`}
+            onPointerDown={(event) => onGrab(event, project.id)}
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+              event.preventDefault()
+              onNudge(event.currentTarget, project.id, event.key === 'ArrowLeft' ? -1 : 1)
+            }}
+          >
+            <GripIcon />
+          </button>
+        )}
       </header>
 
       <div className="card">

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Backup } from './components/Backup'
 import { Board } from './components/Board'
+import { findColumn } from './components/columns'
 import { PlusIcon } from './components/icons'
 import { Minimap } from './components/Minimap'
 import { ProjectScreen } from './components/ProjectScreen'
 import { Toast } from './components/Toast'
+import { useImport } from './components/useImport'
 import { displayName, store, useStore } from './store'
-import { navigate, useOpenProject } from './useOpenProject'
+import { navigate, prefersReducedMotion, useOpenProject } from './useOpenProject'
 
 export function App() {
   const { projects, undo, saveFailed } = useStore()
@@ -23,6 +26,14 @@ export function App() {
     if (open) navigate(id)
   }
   const finishNaming = useCallback(() => setNamingId(null), [])
+  const { pickFile, importUi } = useImport((firstId) => {
+    if (!board) return
+    findColumn(board, firstId)?.scrollIntoView({
+      inline: 'start',
+      block: 'nearest',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    })
+  })
 
   useEffect(() => {
     document.title = open ? `${displayName(open)} – That's a lot` : "That's a lot"
@@ -32,8 +43,8 @@ export function App() {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
-      // Escape closes an open dialog by itself.
-      if (document.querySelector('dialog[open]')) return
+      // Escape closes an open dialog or menu by itself.
+      if (document.querySelector('dialog[open], :popover-open')) return
       const target = event.target as HTMLElement
       // The first Escape leaves the field being edited, the next one zooms out.
       if (target.matches('textarea, input:not([type=checkbox])')) target.blur()
@@ -59,16 +70,24 @@ export function App() {
           namingId={namingId}
           onNamed={finishNaming}
           onCreate={createProject}
+          onImport={pickFile}
           onElement={setBoard}
           savedScroll={boardScroll}
         />
       )}
 
       <footer className="dock">
-        <p className="tally">
-          {projects.length > 0 &&
-            `${openTodos} open in ${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`}
-        </p>
+        <div className="dock-start">
+          {projects.length > 0 && (
+            <>
+              <p className="tally">
+                {openTodos} open in {projects.length}{' '}
+                {projects.length === 1 ? 'project' : 'projects'}
+              </p>
+              <Backup onImport={pickFile} />
+            </>
+          )}
+        </div>
         <Minimap projects={projects} board={board} openId={open?.id ?? null} />
         {projects.length > 0 && (
           <button type="button" className="button primary" onClick={createProject}>
@@ -78,6 +97,7 @@ export function App() {
         )}
       </footer>
 
+      {importUi}
       <Toast undo={undo} saveFailed={saveFailed} />
     </div>
   )
