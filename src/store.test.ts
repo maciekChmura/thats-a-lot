@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { COLOURS } from './colours'
 import { BACKUP_KEY, STORAGE_KEY, createStore } from './store'
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -168,11 +169,29 @@ test('import keeps every other project, and undo reverts only the import', () =>
   expect(names()).toEqual(['a, newer', 'c, edited since'])
 })
 
-test('imported projects never share a hue with the ones already there', () => {
-  const { store } = boardWith('a', 'b')
-  store.importProjects(store.readExport(boardWith('c', 'd', 'e').store.exportText()).added)
+test('two projects can have the same chosen colour, also after a reload or an import', () => {
+  const storage = memoryStorage()
+  const store = createStore(storage)
+  const ids = [store.addProject(), store.addProject(), store.addProject()]
+  for (const id of ids) store.updateProject(id, { hue: 144 })
+  const hues = (from: ReturnType<typeof createStore>) =>
+    from.getSnapshot().projects.map((project) => project.hue)
+
+  expect(hues(createStore(storage))).toEqual([144, 144, 144])
+
+  const other = createStore(memoryStorage())
+  other.importProjects(other.readExport(store.exportText()).added)
+  expect(hues(other)).toEqual([144, 144, 144])
+
+  other.updateProject(ids[0]!, { hue: 7 })
+  expect(other.readExport(store.exportText()).changed).toHaveLength(1)
+})
+
+test('the first eight projects get the colours there are to choose from', () => {
+  const store = createStore(memoryStorage())
+  for (let i = 0; i < 8; i++) store.addProject()
   const hues = store.getSnapshot().projects.map((project) => project.hue)
-  expect(new Set(hues).size).toBe(5)
+  expect(hues.sort((a, b) => a - b)).toEqual(COLOURS.map((colour) => colour.hue))
 })
 
 test('files that are not a sound export are rejected', () => {

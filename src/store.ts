@@ -43,9 +43,13 @@ export const displayName = (project: Project) => project.name.trim() || 'Untitle
 function parse(raw: string): Project[] {
   const data = JSON.parse(raw)
   if (!Array.isArray(data?.projects)) throw new Error('Unexpected saved data')
-  // Hues used to repeat every eight projects. Now each project has its own.
-  return withOwnHues(data.projects)
+  // Before version 2, hues repeated every eight projects by accident. Since
+  // then a hue is only shared when somebody chose the same colour twice.
+  return data.version === undefined ? withOwnHues(data.projects) : data.projects
 }
+
+const serialize = (projects: Project[], indent?: number) =>
+  JSON.stringify({ version: 2, projects }, null, indent)
 
 function withOwnHues(list: Project[]) {
   const projects: Project[] = []
@@ -74,8 +78,8 @@ const isProject = (project: Project) =>
   project.todos.every(isTodo) &&
   haveOwnIds(project.todos)
 
-const content = ({ name, notes, todos }: Project) =>
-  JSON.stringify([name, notes, todos.map(({ id, text, status }) => [id, text, status])])
+const content = ({ name, hue, notes, todos }: Project) =>
+  JSON.stringify([name, hue, notes, todos.map(({ id, text, status }) => [id, text, status])])
 
 const insertAt = <T,>(list: T[], index: number, item: T) => [
   ...list.slice(0, index),
@@ -96,7 +100,7 @@ export function createStore(storage: StorageLike | null) {
     let saveFailed = false
     try {
       if (!storage) throw new Error('No storage')
-      storage.setItem(STORAGE_KEY, JSON.stringify({ projects }))
+      storage.setItem(STORAGE_KEY, serialize(projects))
     } catch {
       saveFailed = true
     }
@@ -141,7 +145,7 @@ export function createStore(storage: StorageLike | null) {
       save([...snapshot.projects, project])
       return project.id
     },
-    updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'notes' | 'view'>>) {
+    updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'hue' | 'notes' | 'view'>>) {
       save(editProject(id, (project) => ({ ...project, ...patch })))
     },
     /** Moves a project to another place on the board. */
@@ -163,7 +167,7 @@ export function createStore(storage: StorageLike | null) {
     },
 
     /** Every project as the text of a file, in the same shape as the saved data. */
-    exportText: () => JSON.stringify({ projects: snapshot.projects }, null, 2),
+    exportText: () => serialize(snapshot.projects, 2),
     /**
      * Reads an exported file without changing anything: which of its projects
      * are new, and which are here with other content. Throws on any other file.
@@ -188,7 +192,7 @@ export function createStore(storage: StorageLike | null) {
       const imported = new Map(incoming.map((project) => [project.id, project]))
       const kept = snapshot.projects.map((project) => imported.get(project.id) ?? project)
       const added = incoming.filter(({ id }) => !before.has(id))
-      save(withOwnHues([...kept, ...added]), {
+      save([...kept, ...added], {
         undo: {
           message: `Imported ${incoming.length} ${incoming.length === 1 ? 'project' : 'projects'}`,
           // Only what the import touched, so changes made since then stay.
