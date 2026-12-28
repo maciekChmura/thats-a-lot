@@ -1,10 +1,9 @@
 export const findColumn = (board: HTMLElement, id: string) =>
   board.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"]`)
 
-/** One project's width on the board, and where the first project starts. */
-export function measure(board: HTMLElement) {
+/** The distance from one project to the next on the board, or 0 when it has none. */
+export function stepOf(board: HTMLElement) {
   const column = board.querySelector<HTMLElement>('[data-project]')
-  if (!column) return null
-  const gap = parseFloat(getComputedStyle(board).columnGap) || 0
-  return { step: column.offsetWidth + gap, start: column.offsetLeft - gap / 2 }
+  if (!column) return 0
+  return column.offsetWidth + (parseFloat(getComputedStyle(board).columnGap) || 0)
 }

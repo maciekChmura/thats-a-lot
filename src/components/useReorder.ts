@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'reac
 import { flushSync } from 'react-dom'
 import { store, type Project } from '../store'
 import { prefersReducedMotion } from '../useRoute'
-import { findColumn, measure } from './columns'
+import { findColumn, stepOf } from './columns'
 
 /** How close to the board's edge a dragged project makes it scroll, in px. */
 const EDGE = 100
@@ -54,10 +54,9 @@ export function useReorder(ref: RefObject<HTMLElement | null>, projects: Project
   const grab = (event: PointerEvent<HTMLElement>, id: string) => {
     const board = ref.current!
     const column = findColumn(board, id)
-    const size = measure(board)
-    if (event.button !== 0 || cancel.current || !column || !size) return
+    if (event.button !== 0 || cancel.current || !column) return
 
-    const { step } = size
+    const step = stepOf(board)
     const columns = allColumns(board)
     const from = columns.indexOf(column)
     const startX = event.clientX

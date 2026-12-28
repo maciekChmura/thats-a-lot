@@ -1,19 +1,19 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Project } from '../store'
-import { findColumn, measure } from './columns'
+import { findColumn, stepOf } from './columns'
 import { PlusIcon } from './icons'
 import { ProjectColumn } from './ProjectColumn'
 import { usePan } from './usePan'
 import { useReorder } from './useReorder'
 
 type Props = {
+  element: RefObject<HTMLElement | null>
   projects: Project[]
   morphId: string | null
   namingId: string | null
   onNamed: () => void
   onCreate: () => void
   onImport: () => void
-  onElement: (element: HTMLElement | null) => void
   /** Where the board was scrolled to when it was last on screen. */
   savedScroll: RefObject<number>
   /** The chosen width, or null while it follows the window. */
@@ -21,9 +21,8 @@ type Props = {
 }
 
 export function Board(props: Props) {
-  const { projects, morphId, namingId, onNamed, onCreate, onImport, onElement } = props
+  const { element: ref, projects, morphId, namingId, onNamed, onCreate, onImport } = props
   const { savedScroll, columnWidth } = props
-  const ref = useRef<HTMLElement>(null)
   const { grab, nudge } = useReorder(ref, projects)
   const pan = usePan(ref)
 
@@ -32,8 +31,6 @@ export function Board(props: Props) {
     const board = ref.current!
     board.scrollLeft = savedScroll.current
     if (morphId) findColumn(board, morphId)?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-    onElement(board)
-    return () => onElement(null)
     // Only on mount: later scrolling belongs to the user.
   }, [])
 
@@ -41,7 +38,7 @@ export function Board(props: Props) {
   const step = useRef(0)
   useLayoutEffect(() => {
     const board = ref.current!
-    const next = measure(board)?.step ?? 0
+    const next = stepOf(board)
     if (step.current && next) board.scrollLeft *= next / step.current
     step.current = next
   }, [columnWidth])

@@ -6,7 +6,6 @@ import { DoingView } from './components/DoingView'
 import { FocusView } from './components/FocusView'
 import { PlusIcon } from './components/icons'
 import { LookMenu } from './components/LookMenu'
-import { Minimap } from './components/Minimap'
 import { ProjectScreen } from './components/ProjectScreen'
 import { Toast } from './components/Toast'
 import { useImport } from './components/useImport'
@@ -19,7 +18,7 @@ export function App() {
   const route = useRoute()
   const { openId, morphId } = route
   const [namingId, setNamingId] = useState<string | null>(null)
-  const [board, setBoard] = useState<HTMLElement | null>(null)
+  const board = useRef<HTMLElement>(null)
   const boardScroll = useRef(0)
 
   const open = projects.find((project) => project.id === openId)
@@ -42,8 +41,8 @@ export function App() {
   }
   const finishNaming = useCallback(() => setNamingId(null), [])
   const { pickFile, importUi } = useImport((firstId) => {
-    if (!board) return
-    findColumn(board, firstId)?.scrollIntoView({
+    if (!board.current) return
+    findColumn(board.current, firstId)?.scrollIntoView({
       inline: 'start',
       block: 'nearest',
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
@@ -102,13 +101,13 @@ export function App() {
         <FocusView queue={focus} morphId={morphId} />
       ) : (
         <Board
+          element={board}
           projects={projects}
           morphId={morphId}
           namingId={namingId}
           onNamed={finishNaming}
           onCreate={createProject}
           onImport={pickFile}
-          onElement={setBoard}
           savedScroll={boardScroll}
           columnWidth={look.width}
         />
@@ -128,21 +127,11 @@ export function App() {
             </>
           )}
         </div>
-        {(open || page === 'board') && (
-          <>
-            <Minimap
-              projects={projects}
-              board={board}
-              openId={open?.id ?? null}
-              columnWidth={look.width}
-            />
-            {projects.length > 0 && (
-              <button type="button" className="button primary" onClick={createProject}>
-                <PlusIcon />
-                <span>New project</span>
-              </button>
-            )}
-          </>
+        {projects.length > 0 && (open || page === 'board') && (
+          <button type="button" className="button primary" onClick={createProject}>
+            <PlusIcon />
+            <span>New project</span>
+          </button>
         )}
       </footer>
 

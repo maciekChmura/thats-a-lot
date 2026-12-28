@@ -39,7 +39,6 @@
 /* Everything that belongs to one project takes its colours from --hue. */
 .column,
 .screen,
-.tile,
 .swatch,
 .focus-card {
   --card: light-dark(oklch(0.995 0.0035 var(--hue)), oklch(0.248 0.009 var(--hue)));
@@ -182,7 +181,7 @@ svg {
   color: var(--ink);
 }
 
-/* Straight on the page: a small sheet like the cards and the minimap. */
+/* Straight on the page: a small sheet like the cards. */
 .button.primary {
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -273,7 +272,7 @@ svg {
   scroll-padding-inline: var(--edge);
   overflow: auto hidden;
   overscroll-behavior-x: none;
-  /* The minimap is this board's scrollbar. */
+  /* Panning, the wheel and a swipe all move it. */
   scrollbar-width: none;
 }
 
@@ -497,8 +496,6 @@ svg {
   border-radius: 20px;
   background: var(--card);
   box-shadow: var(--shadow);
-  outline: 2px solid transparent;
-  outline-offset: -2px;
 }
 
 .toggle {
@@ -1173,12 +1170,12 @@ svg {
 
 .dock {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 32px;
-  /* The minimap's height, also on the pages without it, so the switch stays put. */
-  min-height: 84px;
-  padding: 2px var(--edge) 22px;
+  gap: 12px;
+  /* As with "New project", also on the pages without it, so the switch stays put. */
+  min-height: 72px;
+  padding: 0 var(--edge) 28px;
 }
 
 .dock > .button {
@@ -1221,7 +1218,7 @@ svg {
 /* Menu */
 
 .menu {
-  inset: auto auto 82px var(--edge);
+  inset: auto auto 80px var(--edge);
   width: min(320px, 100vw - 2 * var(--edge));
   padding: 8px;
 }
@@ -1338,113 +1335,11 @@ svg {
   box-shadow: 0 0 0 3px var(--blue);
 }
 
-/* Minimap */
-
-.minimap {
-  min-width: 0;
-  padding: 10px 8px;
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.minimap-track {
-  position: relative;
-  display: flex;
-  width: calc(var(--count) * 36px);
-  max-width: 100%;
-  touch-action: none;
-}
-
-.tile {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  height: 40px;
-  padding-inline: min(4px, 11%);
-}
-
-.tile:focus-visible {
-  outline-offset: 1px;
-  border-radius: 8px;
-}
-
-.tile-map {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  height: 100%;
-  padding: 5px 18%;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px light-dark(#19284621, #ffffff1c);
-  transition: box-shadow 0.15s;
-}
-
-.tile:hover .tile-map {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.tile-map::before {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.tile-map i {
-  flex: 0 1 2px;
-  border-radius: 2px;
-  background: light-dark(#b9c1cd, #6a7280);
-}
-
-.tile-map i[data-status='doing'] {
-  flex-basis: 3px;
-  background: var(--accent);
-}
-
-.tile-name {
-  position: absolute;
-  bottom: calc(100% + 16px);
-  left: 50%;
-  translate: -50%;
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 3px 10px;
-  border-radius: 9px;
-  font-size: 14px;
-  font-weight: 500;
-  background: var(--ink);
-  color: var(--page);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.tile:hover .tile-name,
-.tile:focus-visible .tile-name {
-  opacity: 1;
-  z-index: 1;
-}
-
-.minimap-frame {
-  position: absolute;
-  inset-block: -5px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--blue) 14%, transparent);
-  pointer-events: none;
-  view-transition-name: minimap-frame;
-}
-
 /* Toasts */
 
 .toasts {
   position: fixed;
-  inset: auto 16px 108px;
+  inset: auto 16px 96px;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -1515,11 +1410,6 @@ svg {
   border-radius: 12px;
 }
 
-::view-transition-old(minimap-frame),
-::view-transition-new(minimap-frame) {
-  height: 100%;
-}
-
 /* Reveal both at their real size instead of stretching a picture of them. */
 ::view-transition-old(project-card),
 ::view-transition-new(project-card),
@@ -1587,19 +1477,6 @@ svg {
   }
 }
 
-/* Only the icon, so the dock keeps room for the minimap. */
-@media (max-width: 1100px) {
-  .backup,
-  .look {
-    padding: 0 10px;
-  }
-
-  .backup span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-}
-
 @media (max-width: 760px) {
   :root {
     --edge: 16px;
@@ -1655,17 +1532,14 @@ svg {
   }
 
   .dock {
-    grid-template-columns: 1fr auto;
-    gap: 12px;
-    min-height: 62px;
+    min-height: 60px;
     padding-bottom: 16px;
   }
 
-  /* Above the switch, which stays where it is on the pages without a minimap. */
-  .minimap {
-    grid-area: 1 / 1 / 2 / -1;
-    justify-self: center;
-    max-width: 100%;
+  /* Only the icons, so that it all fits in one row. */
+  .backup,
+  .look {
+    padding: 0 10px;
   }
 
   .dock > .button {
@@ -1678,7 +1552,7 @@ svg {
     margin: 0;
   }
 
-  .dock > .button span {
+  :is(.backup, .dock > .button) span {
     position: absolute;
     clip-path: inset(50%);
   }
@@ -1717,11 +1591,11 @@ svg {
   }
 
   .menu {
-    bottom: 76px;
+    bottom: 68px;
   }
 
   .toasts {
-    bottom: 156px;
+    bottom: 80px;
   }
 }
 
