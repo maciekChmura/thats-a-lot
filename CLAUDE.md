@@ -15,6 +15,7 @@ Use these words in code and UI copy.
 - **Todo** status is `doing`, `todo` or `done`, shown as "Doing", "To do" and "Show 3 done".
 - **Handle**: the dots beside a project's name on the board. Dragging them, or pressing the left and right arrow keys on them, moves the project.
 - **Grip**: the same dots beside a todo. It moves the todo within its list and between "Doing" and "To do" (up and down arrow keys).
+- **Pan**: dragging the board sideways with the mouse, from anywhere but a handle, a grip or text that is being edited. A press that does not move is still a click.
 - **Look**: the text size and column width chosen in the dock's "Aa" menu. It belongs to the browser, so it is saved apart from the projects and never exported.
 - **Backup**: the dock's menu to **export** every project to a file and **import** them from one.
 - **Progress**: the small pie beside a project's name, filled by its share of done todos. Clicking it opens the **palette**, the eight colours in `src/colours.ts`.

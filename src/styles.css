@@ -352,8 +352,8 @@ svg {
   color: var(--ink);
 }
 
-.board[data-dragging],
-.board[data-dragging] * {
+.board:is([data-dragging], [data-panning]),
+.board:is([data-dragging], [data-panning]) * {
   cursor: grabbing;
 }
 

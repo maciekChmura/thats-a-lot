@@ -3,6 +3,7 @@ import type { Project } from '../store'
 import { findColumn, measure } from './columns'
 import { PlusIcon } from './icons'
 import { ProjectColumn } from './ProjectColumn'
+import { usePan } from './usePan'
 import { useReorder } from './useReorder'
 
 type Props = {
@@ -24,6 +25,7 @@ export function Board(props: Props) {
   const { savedScroll, columnWidth } = props
   const ref = useRef<HTMLElement>(null)
   const { grab, nudge } = useReorder(ref, projects)
+  const pan = usePan(ref)
 
   // Coming back from a project: land where the board was, with that project in view.
   useLayoutEffect(() => {
@@ -54,6 +56,7 @@ export function Board(props: Props) {
     <main
       ref={ref}
       className="board"
+      onPointerDown={pan}
       onScroll={(event) => {
         if (event.target === ref.current) savedScroll.current = ref.current!.scrollLeft
       }}
