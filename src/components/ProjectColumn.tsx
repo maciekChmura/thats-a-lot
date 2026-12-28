@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { displayName, store, type Project, type View } from '../store'
 import { projectHref } from '../useOpenProject'
 import { GripIcon } from './icons'
@@ -26,6 +27,16 @@ export function ProjectColumn(props: Props) {
   const { project, morph, naming, onNamed, place, onGrab, onNudge } = props
   const ref = useRef<HTMLElement>(null)
   const name = displayName(project)
+
+  // Ready to type at the end of the note, with the whole column in view.
+  const writeNote = () => {
+    const column = ref.current!
+    const notes = column.querySelector<HTMLTextAreaElement>('.notes')!
+    notes.focus({ preventScroll: true })
+    notes.setSelectionRange(notes.value.length, notes.value.length)
+    notes.scrollTop = notes.scrollHeight
+    column.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+  }
 
   return (
     <section
@@ -88,7 +99,12 @@ export function ProjectColumn(props: Props) {
                 type="radio"
                 name={`view-${project.id}`}
                 checked={project.view === view}
-                onChange={() => store.updateProject(project.id, { view })}
+                onChange={() => {
+                  flushSync(() => store.updateProject(project.id, { view }))
+                  if (view === 'notes') writeNote()
+                }}
+                // Choosing "Notes" while it is already showing changes nothing, but still means writing.
+                onClick={() => project.view === 'notes' && view === 'notes' && writeNote()}
               />
               <span>{label}</span>
             </label>
