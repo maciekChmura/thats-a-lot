@@ -88,6 +88,36 @@ test('moving a todo puts it at the end of its new section', () => {
   expect(texts(store)).toEqual(['todo:c', 'doing:b', 'doing:a'])
 })
 
+test('a todo can be moved to any place in its section or in the other one', () => {
+  const store = createStore(memoryStorage())
+  const id = store.addProject()
+  ;['a', 'b', 'c', 'd'].forEach((text) => store.addTodo(id, text))
+  const [a, b, c, d] = store.getSnapshot().projects[0]!.todos.map((todo) => todo.id)
+  const shown = () =>
+    ['doing', 'todo'].map((status) =>
+      texts(store)
+        .filter((text) => text.startsWith(status))
+        .map((text) => text.split(':')[1])
+        .join(''),
+    )
+
+  store.moveTodo(id, d!, 'todo', 0)
+  expect(shown()).toEqual(['', 'dabc'])
+  store.moveTodo(id, d!, 'todo', 2)
+  expect(shown()).toEqual(['', 'abdc'])
+  store.moveTodo(id, b!, 'doing', 0)
+  store.moveTodo(id, c!, 'doing', 0)
+  store.moveTodo(id, a!, 'doing', 1)
+  expect(shown()).toEqual(['cab', 'd'])
+  store.moveTodo(id, a!, 'todo', 1)
+  expect(shown()).toEqual(['cb', 'da'])
+
+  // Reordering within Doing keeps it in focus.
+  store.focusTodo(id, b!)
+  store.moveTodo(id, b!, 'doing', 0)
+  expect(store.getSnapshot().projects[0]!.todos.find((todo) => todo.id === b)!.focus).toBe(1)
+})
+
 test('undo puts a deleted todo and a deleted project back in place', () => {
   const store = createStore(memoryStorage())
   const id = store.addProject()

@@ -1,10 +1,11 @@
 import { useRef, type CSSProperties } from 'react'
-import { displayName, type Project } from '../store'
+import { displayName, type Project, type Todo } from '../store'
 import { pageHref, projectHref } from '../useRoute'
 import { Progress } from './Progress'
 import { TodoItem, useGlide } from './TodoList'
+import { useTodoDrag } from './useTodoDrag'
 
-const doingIn = (project: Project) => project.todos.filter((todo) => todo.status === 'doing')
+const doingIn = (todos: Todo[]) => todos.filter((todo) => todo.status === 'doing')
 
 type Props = { projects: Project[]; morphId: string | null }
 
@@ -12,7 +13,7 @@ type Props = { projects: Project[]; morphId: string | null }
 export function DoingView({ projects, morphId }: Props) {
   const ref = useRef<HTMLElement>(null)
   useGlide(ref, projects, ':scope > [data-glide]')
-  const busy = projects.filter((project) => doingIn(project).length > 0)
+  const busy = projects.filter((project) => doingIn(project.todos).length > 0)
 
   return (
     <main ref={ref} className="doing-view">
@@ -34,7 +35,9 @@ export function DoingView({ projects, morphId }: Props) {
 
 function DoingCard({ project, morph }: { project: Project; morph: boolean }) {
   const list = useRef<HTMLDivElement>(null)
-  useGlide(list, project.todos)
+  const { todos, drag } = useTodoDrag(list, project)
+  useGlide(list, todos)
+  const doing = doingIn(todos)
   const name = displayName(project)
 
   return (
@@ -55,8 +58,14 @@ function DoingCard({ project, morph }: { project: Project; morph: boolean }) {
       <div className="card">
         <div ref={list} className="todos">
           <ul>
-            {doingIn(project).map((todo) => (
-              <TodoItem key={todo.id} projectId={project.id} todo={todo} leaves />
+            {doing.map((todo) => (
+              <TodoItem
+                key={todo.id}
+                projectId={project.id}
+                todo={todo}
+                leaves
+                drag={doing.length > 1 ? drag : undefined}
+              />
             ))}
           </ul>
         </div>

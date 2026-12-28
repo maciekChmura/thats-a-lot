@@ -15,9 +15,15 @@
   --shadow:
     0 0 0 1px light-dark(#1928460d, #ffffff0f), 0 1px 2px light-dark(#1928460f, #0004),
     0 14px 28px -16px light-dark(#19284638, #000a);
+  /* The shadow of something being dragged */
+  --lifted:
+    0 0 0 1px light-dark(#19284614, #ffffff1f), 0 4px 24px -4px light-dark(#19284629, #0008),
+    0 16px 30px -12px light-dark(#19284652, #000c);
 
   --edge: 32px;
   --inset: 12px;
+  /* From the card's edge to its todos. The grips sit in the middle of it. */
+  --gutter: var(--inset);
   --u: 1px;
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -366,9 +372,7 @@ svg {
 }
 
 .column[data-lifted] .card {
-  box-shadow:
-    0 0 0 1px light-dark(#19284614, #ffffff1f), 0 4px 24px -4px light-dark(#19284629, #0008),
-    0 16px 30px -12px light-dark(#19284652, #000c);
+  box-shadow: var(--lifted);
   transition: box-shadow 0.2s;
 }
 
@@ -563,6 +567,9 @@ svg {
 .todos {
   --under: var(--card);
   position: relative;
+  /* Reaches to the card's edge, so that the grips are not cut off. */
+  margin-left: calc(-1 * var(--gutter));
+  padding-left: var(--gutter);
   min-height: 0;
   font-size: calc(16 * var(--u));
   line-height: calc(22 * var(--u));
@@ -737,6 +744,80 @@ svg {
   }
 }
 
+/* Dragging it moves the todo. It sits in the gutter, clear of the box and the text. */
+.grip {
+  position: absolute;
+  left: calc(-1 * var(--gutter));
+  top: 3px;
+  display: flex;
+  align-items: center;
+  width: calc(var(--gutter) + 8px);
+  height: calc(22 * var(--u) + 8px);
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 9px is half the icon. */
+.grip svg {
+  flex: none;
+  margin-left: calc(var(--gutter) / 2 - 9px);
+}
+
+.grip:hover {
+  color: var(--ink);
+}
+
+.grip:focus-visible {
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+@media (hover: hover) {
+  .grip {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .todo:hover > .grip,
+  .grip:focus-visible {
+    opacity: 1;
+  }
+}
+
+.todos[data-dragging],
+.todos[data-dragging] * {
+  cursor: grabbing;
+}
+
+/* The slot it will drop into */
+.todo[data-lifted] {
+  background: color-mix(in oklab, var(--under), var(--ink) 5%);
+}
+
+.todo[data-lifted] > * {
+  visibility: hidden !important;
+}
+
+/* What follows the pointer */
+.todo-copy {
+  --under: var(--card);
+  position: fixed;
+  z-index: 2;
+  border-radius: 10px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
+  box-shadow: var(--lifted);
+}
+
+.todo-copy > .grip {
+  visibility: visible;
+  opacity: 1;
+  color: var(--ink);
+}
+
 /* A todo in focus keeps its eye open. */
 .eye[aria-pressed='true'] {
   color: var(--accent);
@@ -756,7 +837,7 @@ svg {
 }
 
 /* Just ticked: let the strike show. */
-:not(.done) > ul > .todo[data-status='done'] .todo-actions {
+:not(.done) > ul > .todo[data-status='done'] :is(.todo-actions, .grip) {
   display: none;
 }
 
@@ -1019,7 +1100,8 @@ svg {
     auto minmax(0, 1fr) auto /
     minmax(0, calc(var(--column) - 2 * var(--inset))) minmax(320px, 1fr);
   gap: 22px 24px;
-  padding: 28px 28px 28px 30px;
+  --gutter: 30px;
+  padding: 28px 28px 28px var(--gutter);
   border-radius: 24px;
 }
 
@@ -1449,6 +1531,12 @@ svg {
   object-position: left top;
 }
 
+/* Its gutter is wider on the screen; the todos line up from the right. */
+::view-transition-old(project-todos),
+::view-transition-new(project-todos) {
+  object-position: right top;
+}
+
 /* A plain fade: the browser's default cross-fade adds the two colours up. */
 ::view-transition-old(project-card),
 ::view-transition-old(project-todos) {
@@ -1470,10 +1558,14 @@ svg {
 /* Without a pointer, a todo's actions show once its text is tapped. */
 @media (hover: none) {
   /* The delay keeps the button there for the tap that takes focus off the text. */
-  .todo-actions {
-    background: linear-gradient(90deg, transparent, var(--row) 24px);
+  .todo-actions,
+  .grip {
     visibility: hidden;
     transition: visibility 0s 0.4s;
+  }
+
+  .todo-actions {
+    background: linear-gradient(90deg, transparent, var(--row) 24px);
   }
 
   .todo-actions button {
@@ -1489,7 +1581,7 @@ svg {
     padding-right: 36px;
   }
 
-  .todo:focus-within .todo-actions {
+  .todo:focus-within :is(.todo-actions, .grip) {
     visibility: visible;
     transition: none;
   }
@@ -1524,6 +1616,7 @@ svg {
 
   .screen .card {
     grid-template: auto auto minmax(36dvh, 1fr) auto / minmax(0, 1fr);
+    --gutter: var(--inset);
     padding: 16px 12px 12px;
     overflow-y: auto;
   }

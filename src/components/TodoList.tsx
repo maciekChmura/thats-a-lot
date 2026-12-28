@@ -2,7 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } f
 import { flushSync } from 'react-dom'
 import { store, type Project, type Status, type Todo } from '../store'
 import { prefersReducedMotion } from '../useRoute'
-import { ArrowDownIcon, ArrowUpIcon, CrossIcon, EyeIcon, PlusIcon } from './icons'
+import { ArrowDownIcon, ArrowUpIcon, CrossIcon, EyeIcon, GripIcon, PlusIcon } from './icons'
+import { useTodoDrag, type TodoDrag } from './useTodoDrag'
 
 /** How long a ticked todo stays, crossed out, before it moves to Done. */
 export const STRIKE_MS = 480
@@ -29,6 +30,8 @@ export function useGlide(
       const to = { x: item.offsetLeft, y: item.offsetTop }
       next.set(key, to)
       if (!from || (from.x === to.x && from.y === to.y) || still) continue
+      // Only the slot a dragged todo will drop into, which should be there already.
+      if (item.matches('[data-lifted]')) continue
       item.animate(
         { transform: [`translate(${from.x - to.x}px, ${from.y - to.y}px)`, 'none'] },
         { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
@@ -39,18 +42,19 @@ export function useGlide(
 }
 
 export function TodoList({ project }: { project: Project }) {
-  const section = (status: Status) => project.todos.filter((todo) => todo.status === status)
+  const list = useRef<HTMLDivElement>(null)
+  const { todos, drag } = useTodoDrag(list, project)
+  useGlide(list, todos)
+  const section = (status: Status) => todos.filter((todo) => todo.status === status)
   const doing = section('doing')
   const next = section('todo')
   const done = section('done')
   const id = useId()
-  const list = useRef<HTMLDivElement>(null)
-  useGlide(list, project.todos)
 
   const items = (todos: Todo[]) => (
     <ul>
       {todos.map((todo) => (
-        <TodoItem key={todo.id} projectId={project.id} todo={todo} />
+        <TodoItem key={todo.id} projectId={project.id} todo={todo} drag={drag} />
       ))}
     </ul>
   )
@@ -117,9 +121,11 @@ type TodoItemProps = {
   todo: Todo
   /** Once done it leaves this view, so ticking it offers Undo. */
   leaves?: boolean
+  /** Left out where there is nothing to move it past. */
+  drag?: TodoDrag
 }
 
-export function TodoItem({ projectId, todo, leaves = false }: TodoItemProps) {
+export function TodoItem({ projectId, todo, leaves = false, drag }: TodoItemProps) {
   // Set only while the text is being edited, so changes from another tab show up.
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? todo.text
@@ -154,7 +160,12 @@ export function TodoItem({ projectId, todo, leaves = false }: TodoItemProps) {
   }
 
   return (
-    <li className="todo" data-status={ticked ? 'done' : todo.status} data-glide={todo.id}>
+    <li
+      className="todo"
+      data-status={ticked ? 'done' : todo.status}
+      data-glide={todo.id}
+      data-lifted={drag?.liftedId === todo.id || undefined}
+    >
       <input
         type="checkbox"
         checked={ticked || todo.status === 'done'}
@@ -225,6 +236,22 @@ export function TodoItem({ projectId, todo, leaves = false }: TodoItemProps) {
           </button>
         )}
       </div>
+      {drag && todo.status !== 'done' && (
+        <button
+          type="button"
+          className="grip"
+          title="Drag to move"
+          aria-label={`Move with the up and down arrow keys: ${todo.text}`}
+          onPointerDown={(event) => drag.grab(event, todo.id)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+            event.preventDefault()
+            drag.nudge(todo.id, event.key === 'ArrowUp' ? -1 : 1)
+          }}
+        >
+          <GripIcon />
+        </button>
+      )}
     </li>
   )
 }

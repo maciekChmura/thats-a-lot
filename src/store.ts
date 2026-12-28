@@ -105,6 +105,17 @@ const insertAt = <T,>(list: T[], index: number, item: T) => [
   ...list.slice(index),
 ]
 
+/** The todos with one of them moved to a place in a section, or to its end. */
+export function placeTodo(todos: Todo[], id: string, status: Status, index = Infinity): Todo[] {
+  const todo = todos.find((item) => item.id === id)
+  if (!todo) return todos
+  const others = todos.filter((item) => item !== todo)
+  const after = others.filter((item) => item.status === status)[index]
+  // Leaving Doing takes it out of Focus.
+  const focus = status === 'doing' ? todo.focus : undefined
+  return insertAt(others, after ? others.indexOf(after) : others.length, { ...todo, status, focus })
+}
+
 export function createStore(storage: StorageLike | null) {
   let snapshot: Snapshot = {
     projects: [],
@@ -139,14 +150,11 @@ export function createStore(storage: StorageLike | null) {
       todos: project.todos.map((todo) => (todo.id === todoId ? { ...todo, ...patch } : todo)),
     }))
 
-  /** The todo at the end of another section. Leaving Doing takes it out of Focus. */
-  const withMoved = (projectId: string, todoId: string, status: Status) =>
-    editProject(projectId, (project) => {
-      const todo = project.todos.find((item) => item.id === todoId)
-      if (!todo) return project
-      const others = project.todos.filter((item) => item !== todo)
-      return { ...project, todos: [...others, { ...todo, status, focus: undefined }] }
-    })
+  const withMoved = (projectId: string, todoId: string, status: Status, index?: number) =>
+    editProject(projectId, (project) => ({
+      ...project,
+      todos: placeTodo(project.todos, todoId, status, index),
+    }))
 
   const load = (raw: string | null) => {
     if (raw === null) return emit({ projects: [], undo: null })
@@ -264,9 +272,9 @@ export function createStore(storage: StorageLike | null) {
     renameTodo(projectId: string, todoId: string, text: string) {
       save(editTodo(projectId, todoId, { text }))
     },
-    /** Moves a todo to the end of another section. */
-    moveTodo(projectId: string, todoId: string, status: Status) {
-      save(withMoved(projectId, todoId, status))
+    /** Moves a todo to a place in a section, or to its end. */
+    moveTodo(projectId: string, todoId: string, status: Status, index?: number) {
+      save(withMoved(projectId, todoId, status, index))
     },
     /** Moves a todo to Done from a view that only shows Doing, where it can't be unticked. */
     finishTodo(projectId: string, todoId: string) {
