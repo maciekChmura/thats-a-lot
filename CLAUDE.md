@@ -7,8 +7,10 @@ A project board that lives entirely in the browser: projects sit side by side, e
 Use these words in code and UI copy.
 
 - **Board**: the main view, one **column** per project, scrolling sideways.
+- **Doing**: a page with only the doing todos of every project, as short cards (`#/doing`).
+- **Focus**: a page with one todo at a time (`#/focus`). A doing todo gets there with its **eye**. The others in focus wait as blank cards underneath, the **deck**; "Later" puts the top one at the bottom. Focus hides everything that could distract, so new controls go elsewhere.
 - **Screen**: one project zoomed in on its own, todos left and notes right, no wider than its text needs.
-- **Zoom in / zoom out**: moving between the two. The URL hash (`#/p/<id>`) is the source of truth, so call `navigate()` or link to the hash and let `useOpenProject` do the rest.
+- **Zoom in / zoom out**: moving between a page and the screen (`#/p/<id>`). Zooming out leads back to the page it was opened from. The URL hash is the source of truth for all of these, so call `navigate()` or link to the hash and let `useRoute` do the rest.
 - **Minimap**: the strip of tiles in the bottom **dock**, with a **frame** over the projects on screen. It is the board's only visible scrollbar.
 - **Todo** status is `doing`, `todo` or `done`, shown as "Doing", "To do" and "Show 3 done".
 - **Handle**: the dots beside a project's name on the board. Dragging them, or pressing the left and right arrow keys on them, moves the project.
@@ -20,7 +22,7 @@ Use these words in code and UI copy.
 
 - `src/store.ts` is the only module that touches `localStorage`. Components read with `useStore()` and change data through `store` methods.
 - People's saved projects exist nowhere else. When the shape of `Project` or `Todo` changes, make `parse` upgrade older data, raise `version` when the old shape can't be told apart, and add a test that loads the old shape.
-- Deleting a project asks for confirmation in a dialog; deleting a todo happens immediately. Both offer Undo in a toast.
+- Deleting a project asks for confirmation in a dialog; deleting a todo happens immediately. Both offer Undo in a toast. So does ticking a todo in Doing or Focus, where it leaves the page.
 - An exported file has the same shape as the saved data, so `parse` upgrades both. Import adds projects or, when asked, replaces the ones with the same id; it leaves every other project alone. `readExport` rejects a file with anything unexpected in it, so extend its checks along with the shape.
 - Every open tab shares the same data through the `storage` event, so read current values from the store when writing.
 
@@ -30,7 +32,7 @@ The look is calm: near-white cards on a cool grey page, soft shadows, one typefa
 
 - Each project has a `hue`. New projects get one nobody else has; people can then choose another, also one already in use. Colours inside a project come from the variables derived from `--hue`. Colour marks what matters: the progress pie, the headings and the tinted "Doing" block. The card itself carries only a trace of it.
 - Text inside a project is sized in `--u`, one pixel scaled to the chosen text size: `calc(14 * var(--u))`. The dock, menus and dialogs keep fixed sizes. Column width is always `var(--column)`.
-- `--blue` is for the app's own controls: "New project", the minimap frame and sliders. `--red` is only for the button that confirms deleting or replacing something.
+- `--blue` is a small accent on the app's own controls: the plus in "New project", the minimap frame and sliders. `--red` is only for the button that confirms deleting or replacing something.
 - All CSS is in `src/styles.css`, and every colour is a `light-dark()` pair.
 - The zoom animation is a view transition. The column and the screen share `view-transition-name`s through the `.morph` class, and only one element on the page may carry each name. The todo list has the same width in both, so its text does not rewrap on the way.
 - The minimap frame and dragging a project assume all columns have equal width.

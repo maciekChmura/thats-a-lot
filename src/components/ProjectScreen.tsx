@@ -1,15 +1,20 @@
 import type { CSSProperties } from 'react'
 import type { Project } from '../store'
-import { boardHref } from '../useOpenProject'
 import { DeleteProject } from './DeleteProject'
 import { NameInput } from './NameInput'
 import { Notes } from './Notes'
 import { Progress } from './Progress'
 import { TodoList } from './TodoList'
 
-type Props = { project: Project; naming: boolean; onNamed: () => void }
+type Props = {
+  project: Project
+  naming: boolean
+  onNamed: () => void
+  /** The page the project was opened from. */
+  backHref: string
+}
 
-export function ProjectScreen({ project, naming, onNamed }: Props) {
+export function ProjectScreen({ project, naming, onNamed, backHref }: Props) {
   return (
     <main className="screen morph" style={{ '--hue': project.hue } as CSSProperties}>
       <div className="card">
@@ -20,13 +25,13 @@ export function ProjectScreen({ project, naming, onNamed }: Props) {
               <NameInput project={project} autoFocus={naming} onDone={onNamed} />
             </h1>
           </div>
-          <a className="button" href={boardHref} title="Zoom out (Esc)">
+          <a className="button" href={backHref} title="Zoom out (Esc)">
             Zoom out
           </a>
         </header>
         <TodoList project={project} />
         <Notes project={project} />
-        <DeleteProject project={project} />
+        <DeleteProject project={project} backHref={backHref} />
       </div>
     </main>
   )

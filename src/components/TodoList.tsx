@@ -1,35 +1,40 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { store, type Project, type Status, type Todo } from '../store'
-import { prefersReducedMotion } from '../useOpenProject'
-import { ArrowDownIcon, ArrowUpIcon, CrossIcon, PlusIcon } from './icons'
+import { prefersReducedMotion } from '../useRoute'
+import { ArrowDownIcon, ArrowUpIcon, CrossIcon, EyeIcon, PlusIcon } from './icons'
 
 /** How long a ticked todo stays, crossed out, before it moves to Done. */
-const STRIKE_MS = 480
+export const STRIKE_MS = 480
 
-/** Slides rows to their new place whenever the todos change. */
-function useGlide(list: RefObject<HTMLElement | null>, todos: Todo[]) {
-  const tops = useRef(new Map<string, number>())
-  const last = useRef(todos)
+/** Slides the items of a list, marked with `data-glide`, to their new place whenever `data` changes. */
+export function useGlide(
+  list: RefObject<HTMLElement | null>,
+  data: unknown,
+  items = '[data-glide]',
+) {
+  const places = useRef(new Map<string, { x: number; y: number }>())
+  const last = useRef(data)
   useLayoutEffect(() => {
-    const next = new Map<string, number>()
-    // Rows also move when the text size or column width changes, but then at once.
-    const still = last.current === todos || prefersReducedMotion()
-    last.current = todos
+    const next: typeof places.current = new Map()
+    // Items also move when the text size or column width changes, but then at once.
+    const still = last.current === data || prefersReducedMotion()
+    last.current = data
     // Once the list scrolls, the add field is stuck to the bottom and must stay put.
-    const scrolls = list.current!.scrollHeight > list.current!.clientHeight
-    for (const row of list.current!.querySelectorAll<HTMLElement>('[data-glide]')) {
-      const key = row.dataset.glide!
-      if (scrolls && row.matches('.add')) continue
-      const from = tops.current.get(key)
-      next.set(key, row.offsetTop)
-      if (from === undefined || from === row.offsetTop || still) continue
-      row.animate(
-        { transform: [`translateY(${from - row.offsetTop}px)`, 'none'] },
+    const scrolls = list.current && list.current.scrollHeight > list.current.clientHeight
+    for (const item of list.current?.querySelectorAll<HTMLElement>(items) ?? []) {
+      const key = item.dataset.glide!
+      if (scrolls && item.matches('.add')) continue
+      const from = places.current.get(key)
+      const to = { x: item.offsetLeft, y: item.offsetTop }
+      next.set(key, to)
+      if (!from || (from.x === to.x && from.y === to.y) || still) continue
+      item.animate(
+        { transform: [`translate(${from.x - to.x}px, ${from.y - to.y}px)`, 'none'] },
         { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
       )
     }
-    tops.current = next
+    places.current = next
   })
 }
 
@@ -107,19 +112,29 @@ function AddTodo({ projectId }: { projectId: string }) {
   )
 }
 
-function TodoItem({ projectId, todo }: { projectId: string; todo: Todo }) {
+type TodoItemProps = {
+  projectId: string
+  todo: Todo
+  /** Once done it leaves this view, so ticking it offers Undo. */
+  leaves?: boolean
+}
+
+export function TodoItem({ projectId, todo, leaves = false }: TodoItemProps) {
   // Set only while the text is being edited, so changes from another tab show up.
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? todo.text
   const move = (status: Status) => store.moveTodo(projectId, todo.id, status)
+  const inFocus = todo.focus !== undefined
 
   const [ticked, setTicked] = useState(false)
   useEffect(() => {
     if (!ticked) return
     let saved = false
     const save = () => {
-      if (!saved) store.moveTodo(projectId, todo.id, 'done')
+      if (saved) return
       saved = true
+      if (leaves) store.finishTodo(projectId, todo.id)
+      else store.moveTodo(projectId, todo.id, 'done')
     }
     const timer = setTimeout(save, prefersReducedMotion() ? 0 : STRIKE_MS)
     window.addEventListener('pagehide', save)
@@ -128,7 +143,7 @@ function TodoItem({ projectId, todo }: { projectId: string; todo: Todo }) {
       window.removeEventListener('pagehide', save)
       save() // Zooming or switching to notes mid-strike must not lose the tick.
     }
-  }, [ticked, projectId, todo.id])
+  }, [ticked, projectId, todo.id, leaves])
 
   const commit = () => {
     if (draft === null) return
@@ -193,6 +208,22 @@ function TodoItem({ projectId, todo }: { projectId: string; todo: Todo }) {
         >
           <CrossIcon />
         </button>
+        {todo.status === 'doing' && (
+          <button
+            type="button"
+            className="eye"
+            title={inFocus ? 'Take out of Focus' : 'Put in Focus'}
+            aria-label={`In Focus: ${todo.text}`}
+            aria-pressed={inFocus}
+            onClick={() =>
+              inFocus
+                ? store.unfocusTodo(projectId, todo.id)
+                : store.focusTodo(projectId, todo.id)
+            }
+          >
+            <EyeIcon />
+          </button>
+        )}
       </div>
     </li>
   )

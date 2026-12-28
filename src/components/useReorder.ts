@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { store, type Project } from '../store'
-import { prefersReducedMotion } from '../useOpenProject'
+import { prefersReducedMotion } from '../useRoute'
 import { findColumn, measure } from './columns'
 
 /** How close to the board's edge a dragged project makes it scroll, in px. */

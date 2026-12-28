@@ -2,7 +2,13 @@ import { useSyncExternalStore } from 'react'
 import { parseLook, type Look } from './look'
 
 export type Status = 'doing' | 'todo' | 'done'
-export type Todo = { id: string; text: string; status: Status }
+export type Todo = {
+  id: string
+  text: string
+  status: Status
+  /** Its place in the Focus queue, lowest first. Only a todo in Doing can have one. */
+  focus?: number
+}
 export type View = 'todos' | 'notes'
 export type Project = {
   id: string
@@ -43,6 +49,13 @@ const newId = () => Math.random().toString(36).slice(2, 12)
 
 export const displayName = (project: Project) => project.name.trim() || 'Untitled project'
 
+/** The todos picked with the eye, in the order Focus shows them. */
+export const focusQueue = (projects: Project[]) =>
+  projects
+    .flatMap((project) => project.todos.map((todo) => ({ project, todo })))
+    .filter(({ todo }) => todo.status === 'doing' && todo.focus !== undefined)
+    .sort((a, b) => a.todo.focus! - b.todo.focus!)
+
 function parse(raw: string): Project[] {
   const data = JSON.parse(raw)
   if (!Array.isArray(data?.projects)) throw new Error('Unexpected saved data')
@@ -70,7 +83,9 @@ const haveOwnIds = (items: { id: unknown }[]) =>
   new Set(items.map(({ id }) => id)).size === items.length
 
 const isTodo = (todo: Todo) =>
-  typeof todo.text === 'string' && ['doing', 'todo', 'done'].includes(todo.status)
+  typeof todo.text === 'string' &&
+  ['doing', 'todo', 'done'].includes(todo.status) &&
+  (todo.focus === undefined || Number.isFinite(todo.focus))
 
 const isProject = (project: Project) =>
   typeof project.name === 'string' &&
@@ -117,6 +132,21 @@ export function createStore(storage: StorageLike | null) {
 
   const editProject = (id: string, edit: (project: Project) => Project) =>
     snapshot.projects.map((project) => (project.id === id ? edit(project) : project))
+
+  const editTodo = (projectId: string, todoId: string, patch: Partial<Todo>) =>
+    editProject(projectId, (project) => ({
+      ...project,
+      todos: project.todos.map((todo) => (todo.id === todoId ? { ...todo, ...patch } : todo)),
+    }))
+
+  /** The todo at the end of another section. Leaving Doing takes it out of Focus. */
+  const withMoved = (projectId: string, todoId: string, status: Status) =>
+    editProject(projectId, (project) => {
+      const todo = project.todos.find((item) => item.id === todoId)
+      if (!todo) return project
+      const others = project.todos.filter((item) => item !== todo)
+      return { ...project, todos: [...others, { ...todo, status, focus: undefined }] }
+    })
 
   const load = (raw: string | null) => {
     if (raw === null) return emit({ projects: [], undo: null })
@@ -232,23 +262,42 @@ export function createStore(storage: StorageLike | null) {
       save(editProject(projectId, (project) => ({ ...project, todos: [...project.todos, todo] })))
     },
     renameTodo(projectId: string, todoId: string, text: string) {
-      save(
-        editProject(projectId, (project) => ({
-          ...project,
-          todos: project.todos.map((todo) => (todo.id === todoId ? { ...todo, text } : todo)),
-        })),
-      )
+      save(editTodo(projectId, todoId, { text }))
     },
     /** Moves a todo to the end of another section. */
     moveTodo(projectId: string, todoId: string, status: Status) {
-      save(
-        editProject(projectId, (project) => {
-          const todo = project.todos.find((item) => item.id === todoId)
-          if (!todo) return project
-          const others = project.todos.filter((item) => item !== todo)
-          return { ...project, todos: [...others, { ...todo, status }] }
-        }),
-      )
+      save(withMoved(projectId, todoId, status))
+    },
+    /** Moves a todo to Done from a view that only shows Doing, where it can't be unticked. */
+    finishTodo(projectId: string, todoId: string) {
+      const project = snapshot.projects.find((item) => item.id === projectId)
+      const index = project?.todos.findIndex((todo) => todo.id === todoId) ?? -1
+      const before = project?.todos[index]
+      if (!before) return
+      save(withMoved(projectId, todoId, 'done'), {
+        undo: {
+          message: 'Finished 1 todo',
+          restore: () =>
+            save(
+              editProject(projectId, (item) => {
+                const todo = item.todos.find(({ id }) => id === todoId)
+                if (!todo) return item
+                const others = item.todos.filter((other) => other !== todo)
+                const { status, focus } = before
+                return { ...item, todos: insertAt(others, index, { ...todo, status, focus }) }
+              }),
+              { undo: null },
+            ),
+        },
+      })
+    },
+    /** Puts a todo at the end of the Focus queue, also when it is already in it. */
+    focusTodo(projectId: string, todoId: string) {
+      const last = focusQueue(snapshot.projects).at(-1)?.todo.focus ?? 0
+      save(editTodo(projectId, todoId, { focus: last + 1 }))
+    },
+    unfocusTodo(projectId: string, todoId: string) {
+      save(editTodo(projectId, todoId, { focus: undefined }))
     },
     removeTodo(projectId: string, todoId: string) {
       const project = snapshot.projects.find((item) => item.id === projectId)

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { COLOURS } from './colours'
 import { DEFAULT_LOOK } from './look'
-import { BACKUP_KEY, LOOK_KEY, STORAGE_KEY, createStore } from './store'
+import { BACKUP_KEY, createStore, focusQueue, LOOK_KEY, STORAGE_KEY } from './store'
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial))
@@ -239,4 +239,70 @@ test('an unusable look falls back to the default', () => {
     const store = createStore(memoryStorage({ [LOOK_KEY]: raw }))
     expect(store.getSnapshot().look, raw).toEqual(DEFAULT_LOOK)
   }
+})
+
+/** A project with the todos a, b and c, all in Doing. */
+function threeDoing(storage = memoryStorage()) {
+  const store = createStore(storage)
+  const id = store.addProject()
+  ;['a', 'b', 'c'].forEach((text) => store.addTodo(id, text))
+  const [a, b, c] = store.getSnapshot().projects[0]!.todos.map((todo) => todo.id)
+  ;[a!, b!, c!].forEach((todo) => store.moveTodo(id, todo, 'doing'))
+  return { store, id, a: a!, b: b!, c: c! }
+}
+const queue = (store: ReturnType<typeof createStore>) =>
+  focusQueue(store.getSnapshot().projects).map(({ todo }) => todo.text)
+
+test('todos come into focus in the order they were picked, and "Later" is the end of the queue', () => {
+  const { store, id, a, b, c } = threeDoing()
+  expect(queue(store)).toEqual([])
+  ;[c, a, b].forEach((todo) => store.focusTodo(id, todo))
+  expect(queue(store)).toEqual(['c', 'a', 'b'])
+  store.focusTodo(id, c)
+  expect(queue(store)).toEqual(['a', 'b', 'c'])
+  store.unfocusTodo(id, b)
+  expect(queue(store)).toEqual(['a', 'c'])
+  expect(texts(store)).toEqual(['doing:a', 'doing:b', 'doing:c'])
+})
+
+test('the focus queue survives a reload, an export and an import', () => {
+  const storage = memoryStorage()
+  const { store, id, a, b } = threeDoing(storage)
+  ;[b, a].forEach((todo) => store.focusTodo(id, todo))
+  expect(queue(createStore(storage))).toEqual(['b', 'a'])
+
+  const other = createStore(memoryStorage())
+  other.importProjects(other.readExport(store.exportText()).added)
+  expect(queue(other)).toEqual(['b', 'a'])
+})
+
+test('a todo that leaves Doing leaves the focus queue for good', () => {
+  const { store, id, a, b } = threeDoing()
+  ;[a, b].forEach((todo) => store.focusTodo(id, todo))
+  store.moveTodo(id, a, 'todo')
+  store.moveTodo(id, b, 'done')
+  ;[a, b].forEach((todo) => store.moveTodo(id, todo, 'doing'))
+  expect(queue(store)).toEqual([])
+})
+
+test('undo puts a finished todo back in its place and in focus', () => {
+  const { store, id, a, b } = threeDoing()
+  ;[b, a].forEach((todo) => store.focusTodo(id, todo))
+  store.finishTodo(id, b)
+  expect(texts(store)).toEqual(['doing:a', 'doing:c', 'done:b'])
+  expect(queue(store)).toEqual(['a'])
+  store.renameTodo(id, b, 'B')
+  store.getSnapshot().undo!.restore()
+  expect(texts(store)).toEqual(['doing:a', 'doing:B', 'doing:c'])
+  expect(queue(store)).toEqual(['B', 'a'])
+  expect(store.getSnapshot().undo).toBeNull()
+})
+
+test('a file with an unusable place in the focus queue is rejected', () => {
+  const { store, id, a } = threeDoing()
+  store.focusTodo(id, a)
+  const text = store.exportText()
+  expect(text).toContain('"focus": 1')
+  expect(() => store.readExport(text.replace('"focus": 1', '"focus": "1"'))).toThrow()
+  expect(() => store.readExport(text)).not.toThrow()
 })

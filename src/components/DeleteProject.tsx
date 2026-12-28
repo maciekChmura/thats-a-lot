@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { displayName, store, type Project } from '../store'
-import { navigate } from '../useOpenProject'
+import { navigate } from '../useRoute'
 import { Dialog } from './Dialog'
 import { TrashIcon } from './icons'
 
@@ -12,8 +12,10 @@ function contents({ todos, notes }: Project) {
   return parts.length ? `This also deletes its ${parts.join(' and ')}.` : 'It has no todos or notes.'
 }
 
+type Props = { project: Project; backHref: string }
+
 /** The delete button and the dialog that confirms it. */
-export function DeleteProject({ project }: { project: Project }) {
+export function DeleteProject({ project, backHref }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
 
   return (
@@ -33,7 +35,7 @@ export function DeleteProject({ project }: { project: Project }) {
           className="button danger"
           onClick={() => {
             store.removeProject(project.id)
-            navigate(null)
+            navigate(backHref)
           }}
         >
           Delete project

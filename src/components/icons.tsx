@@ -86,3 +86,16 @@ export const TrashIcon = () => (
     />
   </Icon>
 )
+
+export const EyeIcon = () => (
+  <Icon>
+    <path strokeWidth="1.6" d="M1.75 9S4.25 4.25 9 4.25 16.25 9 16.25 9 13.75 13.75 9 13.75 1.75 9 1.75 9Z" />
+    <circle className="pupil" strokeWidth="1.6" cx="9" cy="9" r="2" />
+  </Icon>
+)
+
+export const CheckIcon = () => (
+  <Icon>
+    <path strokeWidth="2.1" d="m4 9.6 3.4 3.4L14 5.9" />
+  </Icon>
+)

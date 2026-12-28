@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { displayName, store, type Project, type View } from '../store'
-import { projectHref } from '../useOpenProject'
+import { projectHref } from '../useRoute'
 import { GripIcon } from './icons'
 import { NameInput } from './NameInput'
 import { Notes } from './Notes'

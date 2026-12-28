@@ -34,11 +34,14 @@
 .column,
 .screen,
 .tile,
-.swatch {
+.swatch,
+.focus-card {
   --card: light-dark(oklch(0.995 0.0035 var(--hue)), oklch(0.248 0.009 var(--hue)));
   --tint: light-dark(oklch(0.957 0.0175 var(--hue)), oklch(0.305 0.03 var(--hue)));
   --well: light-dark(oklch(0.978 0.0045 var(--hue)), oklch(0.215 0.009 var(--hue)));
   --accent: light-dark(oklch(0.52 0.15 var(--hue)), oklch(0.79 0.12 var(--hue)));
+  /* Dark enough in both themes for white on top. */
+  --solid: oklch(0.54 0.14 var(--hue));
 }
 
 /* Registered, so the slider can read its value in pixels. */
@@ -173,16 +176,19 @@ svg {
   color: var(--ink);
 }
 
+/* Straight on the page: a small sheet like the cards and the minimap. */
 .button.primary {
-  padding-left: 14px;
-  border-radius: 22px;
-  background: var(--blue);
-  color: #fff;
-  box-shadow: 0 8px 18px -8px light-dark(#2563ebb3, #0008);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .button.primary:hover {
-  background: color-mix(in oklab, var(--blue), #000 10%);
+  background: color-mix(in oklab, var(--surface), var(--ink) 4%);
+}
+
+.button.primary svg {
+  margin-left: -4px;
+  color: var(--blue);
 }
 
 .button.danger {
@@ -472,6 +478,7 @@ svg {
   margin-bottom: 16px;
   font-size: 18px;
   line-height: 26px;
+  text-wrap: balance;
   color: var(--muted);
 }
 
@@ -491,10 +498,12 @@ svg {
 }
 
 .toggle {
+  --options: 2;
+  --chosen: 0;
   position: relative;
   justify-self: end;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(var(--options), 1fr);
   min-width: 0;
   padding: 3px;
   border-radius: 12px;
@@ -507,28 +516,33 @@ svg {
 .toggle::before {
   content: '';
   position: absolute;
-  inset: 3px 50% 3px 3px;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--options));
   border-radius: 9px;
   background: var(--raised);
   box-shadow: 0 1px 3px light-dark(#1928462e, #0006);
+  translate: calc(100% * var(--chosen));
   transition: translate 0.25s var(--glide);
 }
 
-.toggle:has(label:last-child input:checked)::before {
-  translate: 100%;
+.toggle:has(label:last-child input:checked) {
+  --chosen: 1;
 }
 
-.toggle label {
+.toggle :is(label, a) {
   position: relative;
   padding: 0 13px;
   line-height: 28px;
   text-align: center;
   border-radius: 9px;
   cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
   transition: color 0.15s;
 }
 
-.toggle label:is(:hover, :has(:checked)) {
+.toggle :is(label, a):is(:hover, :has(:checked), [aria-current]) {
   color: var(--ink);
 }
 
@@ -635,8 +649,7 @@ svg {
 
 .todo > input:checked {
   border-color: transparent;
-  /* Dark enough in both themes for the white tick. */
-  background: oklch(0.54 0.14 var(--hue))
+  background: var(--solid)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5l2.7 2.7L12 5.5'/%3E%3C/svg%3E")
     center / calc(16 * var(--u)) no-repeat;
 }
@@ -689,9 +702,6 @@ svg {
   gap: 2px;
   padding-left: 28px;
   color: var(--muted);
-  background: linear-gradient(90deg, transparent, var(--row) 24px);
-  opacity: 0;
-  visibility: hidden;
 }
 
 .todo-actions button {
@@ -707,14 +717,46 @@ svg {
   color: var(--ink);
 }
 
-.todo:hover:not(:has(textarea:focus)) .todo-actions,
-.todo:has(:focus-visible):not(:has(textarea:focus)) .todo-actions {
-  opacity: 1;
+/* Out of sight until the row is pointed at, but always there for the Tab key. */
+@media (hover: hover) {
+  .todo-actions {
+    pointer-events: none;
+  }
+
+  .todo-actions button:not([aria-pressed='true']) {
+    opacity: 0;
+  }
+
+  .todo:is(:hover, :has(:focus-visible)):not(:has(textarea:focus)) .todo-actions {
+    background: linear-gradient(90deg, transparent, var(--row) 24px);
+    pointer-events: auto;
+
+    button {
+      opacity: 1;
+    }
+  }
+}
+
+/* A todo in focus keeps its eye open. */
+.eye[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.eye[aria-pressed='true'] .pupil {
+  fill: currentColor;
+}
+
+.todo .eye[aria-pressed='true'] {
   visibility: visible;
+  pointer-events: auto;
+}
+
+.todo:has(.eye[aria-pressed='true']) .todo-text {
+  padding-right: 26px;
 }
 
 /* Just ticked: let the strike show. */
-:is(.doing, .next) .todo[data-status='done'] .todo-actions {
+:not(.done) > ul > .todo[data-status='done'] .todo-actions {
   display: none;
 }
 
@@ -792,6 +834,174 @@ svg {
   caret-color: var(--accent);
 }
 
+/* Doing: the board's cards with only what is in progress, wrapped to fit the window */
+
+.doing-view {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, var(--column));
+  grid-auto-rows: max-content;
+  place-content: start center;
+  align-items: start;
+  gap: 32px 20px;
+  padding: 28px var(--edge);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.doing-view .card {
+  display: block;
+}
+
+/* Never scrolls itself, and as a scroller it would keep the wheel from the page. */
+.doing-view .todos {
+  overflow: visible;
+}
+
+/* Focus: one todo on top of a deck of blank cards */
+
+.focus-view {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, calc(660 * var(--u)));
+  justify-content: center;
+  align-items: center;
+  padding: 28px var(--edge) 52px;
+}
+
+.deck {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  max-height: 100%;
+}
+
+.focus-card {
+  grid-area: 1 / 1;
+  z-index: calc(3 - var(--depth));
+  min-height: calc(330 * var(--u));
+  max-height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  transform: translateY(calc(var(--depth) * 15px)) scale(calc(1 - var(--depth) * 0.05));
+  transform-origin: bottom;
+  transition: transform 0.5s var(--glide);
+}
+
+.focus-card .card {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: calc(28 * var(--u));
+  padding: 28px 32px 32px;
+  border-radius: 28px;
+}
+
+/* Blank, so the project's colour is all it says about what comes next. */
+.focus-card:not([data-top]) .card {
+  background: var(--tint);
+}
+
+.focus-card .card > * {
+  animation: fade-in 0.35s ease-out;
+}
+
+.focus-card h1 {
+  align-self: center;
+  max-height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  padding-inline: 4px;
+  font-size: calc(42 * var(--u));
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.focus-card h1[data-long] {
+  font-size: calc(26 * var(--u));
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+.focus-card h1 span {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 56% / 0 0.065em;
+  transition: background-size 0.4s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+.focus-card .eye {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-right: -6px;
+  border-radius: 11px;
+}
+
+.focus-card .eye:hover {
+  background: var(--tint);
+}
+
+.focus-actions {
+  display: flex;
+  gap: 6px;
+  padding-inline: 4px;
+}
+
+.button.finish {
+  height: 48px;
+  padding: 0 24px 0 18px;
+  border-radius: 24px;
+  background: var(--solid);
+  color: #fff;
+}
+
+.button.finish:hover {
+  background: color-mix(in oklab, var(--solid), #000 10%);
+}
+
+.focus-actions .button.quiet {
+  height: 48px;
+  padding: 0 18px;
+}
+
+/* Copies of the cards on their way out, placed by their pixels instead of the grid */
+.exits > * {
+  position: absolute;
+  grid-area: auto;
+  z-index: 4;
+  min-height: 0;
+  max-height: none;
+}
+
+.exits .card > * {
+  animation: none;
+}
+
+.exits [data-exit='done'] h1 {
+  color: var(--muted);
+  transition: color 0.3s;
+}
+
+.exits [data-exit='done'] h1 span {
+  background-size: 100% 0.065em;
+}
+
+/* Comes in once the last card has left. */
+.exits:not(:empty) + .empty {
+  animation: fade-in 0.3s 0.55s backwards;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* One project, filling the screen */
 
 .screen {
@@ -856,12 +1066,14 @@ svg {
 
 /* Steps back until it is wanted. Touch screens can't hover, so there it stays as it is. */
 @media (hover: hover) {
-  .screen .delete {
+  .screen .delete,
+  .views.faded {
     opacity: 0.65;
     transition: opacity 0.15s;
   }
 
-  .screen .delete:is(:hover, :focus-visible) {
+  .screen .delete:is(:hover, :focus-visible),
+  .views.faded:is(:hover, :focus-within) {
     opacity: 1;
   }
 }
@@ -882,6 +1094,8 @@ svg {
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 32px;
+  /* The minimap's height, also on the pages without it, so the switch stays put. */
+  min-height: 84px;
   padding: 2px var(--edge) 22px;
 }
 
@@ -889,10 +1103,21 @@ svg {
   justify-self: end;
 }
 
-.tally {
-  font-size: 15px;
-  color: var(--muted);
+.views {
+  margin-right: 8px;
+  /* On the page the usual grey would all but disappear. */
+  background: var(--control-hover);
   font-variant-numeric: tabular-nums;
+}
+
+.views a {
+  min-width: 82px;
+}
+
+.views .count {
+  margin-left: 2px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .dock-start {
@@ -1244,13 +1469,10 @@ svg {
 
 /* Without a pointer, a todo's actions show once its text is tapped. */
 @media (hover: none) {
-  .todo:hover:not(:has(textarea:focus)) .todo-actions {
-    opacity: 0;
-    visibility: hidden;
-  }
-
   /* The delay keeps the button there for the tap that takes focus off the text. */
   .todo-actions {
+    background: linear-gradient(90deg, transparent, var(--row) 24px);
+    visibility: hidden;
     transition: visibility 0s 0.4s;
   }
 
@@ -1263,10 +1485,26 @@ svg {
     opacity: 1;
   }
 
-  .todo.todo:focus-within .todo-actions {
-    opacity: 1;
+  .todo:has(.eye[aria-pressed='true']) .todo-text {
+    padding-right: 36px;
+  }
+
+  .todo:focus-within .todo-actions {
     visibility: visible;
     transition: none;
+  }
+}
+
+/* Only the icon, so the dock keeps room for the minimap. */
+@media (max-width: 1100px) {
+  .backup,
+  .look {
+    padding: 0 10px;
+  }
+
+  .backup span {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }
 
@@ -1326,28 +1564,67 @@ svg {
   .dock {
     grid-template-columns: 1fr auto;
     gap: 12px;
+    min-height: 62px;
     padding-bottom: 16px;
   }
 
+  /* Above the switch, which stays where it is on the pages without a minimap. */
   .minimap {
-    grid-area: 2 / 1 / 3 / -1;
+    grid-area: 1 / 1 / 2 / -1;
     justify-self: center;
     max-width: 100%;
   }
 
-  /* Only the icon, so the button fits beside the tally. */
-  .backup,
-  .look {
-    padding: 0 10px;
+  .dock > .button {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
   }
 
-  .backup span {
+  .dock > .button svg {
+    margin: 0;
+  }
+
+  .dock > .button span {
     position: absolute;
     clip-path: inset(50%);
   }
 
+  .views {
+    margin-right: 2px;
+  }
+
+  .views a {
+    min-width: 0;
+  }
+
+  .views .count {
+    display: none;
+  }
+
+  .doing-view {
+    grid-template-columns: repeat(auto-fit, minmax(var(--column), 1fr));
+    padding-top: 16px;
+  }
+
+  .focus-view {
+    padding-top: 16px;
+  }
+
+  .focus-card .card {
+    padding: 18px 20px 20px;
+  }
+
+  .focus-card h1 {
+    font-size: calc(32 * var(--u));
+  }
+
+  .focus-card h1[data-long] {
+    font-size: calc(22 * var(--u));
+  }
+
   .menu {
-    bottom: 140px;
+    bottom: 76px;
   }
 
   .toasts {

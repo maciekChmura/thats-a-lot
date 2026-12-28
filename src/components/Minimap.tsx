@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { displayName, type Project } from '../store'
-import { navigate, prefersReducedMotion } from '../useOpenProject'
+import { navigate, prefersReducedMotion, projectHref } from '../useRoute'
 import { findColumn, measure } from './columns'
 
 const DRAG_THRESHOLD = 4
@@ -101,7 +101,7 @@ export function Minimap({ projects, board, openId, columnWidth }: Props) {
 
   const goTo = (id: string) => {
     if (suppressClick.current) return
-    if (!board) return navigate(id)
+    if (!board) return navigate(projectHref(id))
     const column = findColumn(board, id)
     const still = prefersReducedMotion()
     column?.scrollIntoView({
