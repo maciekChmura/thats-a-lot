@@ -8,6 +8,8 @@ export type Todo = {
   status: Status
   /** Its place in the Focus queue, lowest first. Only a todo in Doing can have one. */
   focus?: number
+  /** When it was finished, in ms since 1970. Every todo in Done has it, and no other. */
+  doneAt?: number
 }
 export type View = 'todos' | 'notes'
 export type Project = {
@@ -49,19 +51,42 @@ const newId = () => Math.random().toString(36).slice(2, 12)
 
 export const displayName = (project: Project) => project.name.trim() || 'Untitled project'
 
+/** A todo on a page that shows more than one project. */
+export type Item = { project: Project; todo: Todo }
+
+const allItems = (projects: Project[]): Item[] =>
+  projects.flatMap((project) => project.todos.map((todo) => ({ project, todo })))
+
 /** The todos picked with the eye, in the order Focus shows them. */
 export const focusQueue = (projects: Project[]) =>
-  projects
-    .flatMap((project) => project.todos.map((todo) => ({ project, todo })))
+  allItems(projects)
     .filter(({ todo }) => todo.status === 'doing' && todo.focus !== undefined)
     .sort((a, b) => a.todo.focus! - b.todo.focus!)
+
+/** The todos finished since a moment, the latest first. */
+export const completedSince = (projects: Project[], since: number) =>
+  allItems(projects)
+    .filter(({ todo }) => todo.status === 'done' && todo.doneAt! >= since)
+    .sort((a, b) => b.todo.doneAt! - a.todo.doneAt!)
+
+// The app was a day old when it started to keep the time a todo was finished, so
+// the ones from before then are from about this day.
+const FIRST_DAY = new Date(2026, 11, 27, 12).getTime()
+
+const withDoneAt = (projects: Project[]) =>
+  projects.map((project) => ({
+    ...project,
+    todos: project.todos.map((todo) =>
+      todo.status === 'done' ? { ...todo, doneAt: todo.doneAt ?? FIRST_DAY } : todo,
+    ),
+  }))
 
 function parse(raw: string): Project[] {
   const data = JSON.parse(raw)
   if (!Array.isArray(data?.projects)) throw new Error('Unexpected saved data')
   // Before version 2, hues repeated every eight projects by accident. Since
   // then a hue is only shared when somebody chose the same colour twice.
-  return data.version === undefined ? withOwnHues(data.projects) : data.projects
+  return withDoneAt(data.version === undefined ? withOwnHues(data.projects) : data.projects)
 }
 
 const serialize = (projects: Project[], indent?: number) =>
@@ -85,7 +110,7 @@ const haveOwnIds = (items: { id: unknown }[]) =>
 const isTodo = (todo: Todo) =>
   typeof todo.text === 'string' &&
   ['doing', 'todo', 'done'].includes(todo.status) &&
-  (todo.focus === undefined || Number.isFinite(todo.focus))
+  [todo.focus, todo.doneAt].every((value) => value === undefined || Number.isFinite(value))
 
 const isProject = (project: Project) =>
   typeof project.name === 'string' &&
@@ -113,7 +138,9 @@ export function placeTodo(todos: Todo[], id: string, status: Status, index = Inf
   const after = others.filter((item) => item.status === status)[index]
   // Leaving Doing takes it out of Focus.
   const focus = status === 'doing' ? todo.focus : undefined
-  return insertAt(others, after ? others.indexOf(after) : others.length, { ...todo, status, focus })
+  const doneAt = status === 'done' ? (todo.doneAt ?? Date.now()) : undefined
+  const moved = { ...todo, status, focus, doneAt }
+  return insertAt(others, after ? others.indexOf(after) : others.length, moved)
 }
 
 export function createStore(storage: StorageLike | null) {
@@ -291,8 +318,8 @@ export function createStore(storage: StorageLike | null) {
                 const todo = item.todos.find(({ id }) => id === todoId)
                 if (!todo) return item
                 const others = item.todos.filter((other) => other !== todo)
-                const { status, focus } = before
-                return { ...item, todos: insertAt(others, index, { ...todo, status, focus }) }
+                const { status, focus, doneAt } = before
+                return { ...item, todos: insertAt(others, index, { ...todo, status, focus, doneAt }) }
               }),
               { undo: null },
             ),

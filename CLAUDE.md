@@ -9,15 +9,16 @@ Use these words in code and UI copy.
 - **Board**: the main view, one **column** per project, scrolling sideways.
 - **Doing**: a page with only the doing todos of every project, as short cards (`#/doing`).
 - **Focus**: a page with one todo at a time (`#/focus`). A doing todo gets there with its **eye**. The others in focus wait as blank cards underneath, the **deck**; "Later" puts the top one at the bottom. Focus hides everything that could distract, so new controls go elsewhere.
+- **Completed**: a page with the todos finished today and, below them, in the 30 days before (`#/completed`). It is only for looking back: a todo is unticked in its project.
 - **Screen**: one project zoomed in on its own, todos left and notes right, no wider than its text needs.
 - **Zoom in / zoom out**: moving between a page and the screen (`#/p/<id>`). Zooming out leads back to the page it was opened from. The URL hash is the source of truth for all of these, so call `navigate()` or link to the hash and let `useRoute` do the rest.
-- **Dock**: the bar at the bottom, with the pages, the "Aa" and Backup menus and "New project".
+- **Dock**: the bar at the bottom, with the switch between All, Doing and Focus, the double tick that opens Completed, the **menu** ("⋯") and "New project". Keep it this short: what is seldom needed goes in the menu.
 - **Todo** status is `doing`, `todo` or `done`, shown as "Doing", "To do" and "Show 3 done".
 - **Handle**: the dots beside a project's name on the board. Dragging them, or pressing the left and right arrow keys on them, moves the project.
 - **Grip**: the same dots beside a todo. It moves the todo within its list and between "Doing" and "To do" (up and down arrow keys).
 - **Pan**: dragging the board sideways with the mouse, from anywhere but a handle, a grip or text that is being edited. A press that does not move is still a click. The board shows no scrollbar; a wheel or a swipe moves it too.
-- **Look**: the text size and column width chosen in the dock's "Aa" menu. It belongs to the browser, so it is saved apart from the projects and never exported.
-- **Backup**: the dock's menu to **export** every project to a file and **import** them from one.
+- **Look**: the text size and column width chosen in the menu. It belongs to the browser, so it is saved apart from the projects and never exported.
+- **Backup**: the part of the menu to **export** every project to a file and **import** them from one.
 - **Progress**: the small pie beside a project's name, filled by its share of done todos. Clicking it opens the **palette**, the eight colours in `src/colours.ts`.
 
 ## Data
@@ -25,6 +26,7 @@ Use these words in code and UI copy.
 - `src/store.ts` is the only module that touches `localStorage`. Components read with `useStore()` and change data through `store` methods.
 - People's saved projects exist nowhere else. When the shape of `Project` or `Todo` changes, make `parse` upgrade older data, raise `version` when the old shape can't be told apart, and add a test that loads the old shape.
 - Deleting a project asks for confirmation in a dialog; deleting a todo happens immediately. Both offer Undo in a toast. So does ticking a todo in Doing or Focus, where it leaves the page.
+- Every done todo has a `doneAt`. The store sets and clears it whenever a todo enters or leaves Done, so change `status` only through the store.
 - An exported file has the same shape as the saved data, so `parse` upgrades both. Import adds projects or, when asked, replaces the ones with the same id; it leaves every other project alone. `readExport` rejects a file with anything unexpected in it, so extend its checks along with the shape.
 - Every open tab shares the same data through the `storage` event, so read current values from the store when writing.
 

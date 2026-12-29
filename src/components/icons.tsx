@@ -51,13 +51,12 @@ export const CrossIcon = () => (
   </Icon>
 )
 
-export const BoxIcon = () => (
-  <Icon>
-    <path
-      strokeWidth="1.6"
-      d="M2.75 3.5h12.5v3H2.75zM3.75 6.5v7c0 .55.45 1 1 1h8.5c.55 0 1-.45 1-1v-7M7.25 9.5h3.5"
-    />
-  </Icon>
+export const DotsIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+    {[3.5, 9, 14.5].map((x) => (
+      <circle key={x} cx={x} cy="9" r="1.45" />
+    ))}
+  </svg>
 )
 
 export const ExportIcon = () => (
@@ -97,5 +96,11 @@ export const EyeIcon = () => (
 export const CheckIcon = () => (
   <Icon>
     <path strokeWidth="2.1" d="m4 9.6 3.4 3.4L14 5.9" />
+  </Icon>
+)
+
+export const CompletedIcon = () => (
+  <Icon>
+    <path d="m1.95 9.25 3.1 3.1 6-6.7M8.75 11.65l.7.7 6.6-6.7" />
   </Icon>
 )

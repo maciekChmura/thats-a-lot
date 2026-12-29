@@ -1,7 +1,15 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { COLOURS } from './colours'
 import { DEFAULT_LOOK } from './look'
-import { BACKUP_KEY, createStore, focusQueue, LOOK_KEY, STORAGE_KEY } from './store'
+import { dayName, dayStart } from './days'
+import {
+  BACKUP_KEY,
+  completedSince,
+  createStore,
+  focusQueue,
+  LOOK_KEY,
+  STORAGE_KEY,
+} from './store'
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial))
@@ -335,4 +343,67 @@ test('a file with an unusable place in the focus queue is rejected', () => {
   expect(text).toContain('"focus": 1')
   expect(() => store.readExport(text.replace('"focus": 1', '"focus": "1"'))).toThrow()
   expect(() => store.readExport(text)).not.toThrow()
+})
+
+const at = (day: number, hour = 12) => new Date(2027, 2, day, hour).getTime()
+const finished = (store: ReturnType<typeof createStore>, since = 0) =>
+  completedSince(store.getSnapshot().projects, since).map(({ todo }) => todo.text)
+
+test('completed todos are kept with the time they were finished, the latest first', () => {
+  vi.useFakeTimers()
+  try {
+    const storage = memoryStorage()
+    const { store, id, a, b, c } = threeDoing(storage)
+    vi.setSystemTime(at(1))
+    store.moveTodo(id, b, 'done')
+    vi.setSystemTime(at(2))
+    store.finishTodo(id, c)
+    vi.setSystemTime(at(3))
+    store.finishTodo(id, a)
+    store.getSnapshot().undo!.restore()
+    expect(finished(store)).toEqual(['c', 'b'])
+    store.moveTodo(id, a, 'done')
+    expect(finished(store)).toEqual(['a', 'c', 'b'])
+    expect(finished(createStore(storage), at(2, 0))).toEqual(['a', 'c'])
+
+    // Moving it within Done is not finishing it again; finishing it again is.
+    store.moveTodo(id, b, 'done')
+    expect(finished(store)).toEqual(['a', 'c', 'b'])
+    store.moveTodo(id, b, 'todo')
+    expect(finished(store)).toEqual(['a', 'c'])
+    expect(store.exportText().match(/doneAt/g)).toHaveLength(2)
+    vi.setSystemTime(at(4))
+    store.moveTodo(id, b, 'done')
+    expect(finished(store)[0]).toBe('b')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('todos finished before the time was kept count as finished on the first day', () => {
+  const todos = [
+    { id: 'x', text: 'x', status: 'done' },
+    { id: 'y', text: 'y', status: 'doing' },
+  ]
+  const old = { id: 'p', name: 'Old', hue: 7, view: 'todos', notes: '', todos }
+  const raw = JSON.stringify({ version: 2, projects: [old] })
+  const store = createStore(memoryStorage({ [STORAGE_KEY]: raw }))
+  const [x, y] = store.getSnapshot().projects[0]!.todos
+  expect(new Date(x!.doneAt!).toDateString()).toBe('Sun Dec 27 2026')
+  expect(y).toEqual(todos[1])
+
+  const other = createStore(memoryStorage())
+  other.importProjects(other.readExport(raw).added)
+  expect(finished(other)).toEqual(['x'])
+  const text = other.exportText()
+  expect(() => other.readExport(text.replace(/"doneAt": \d+/, '"doneAt": "now"'))).toThrow()
+})
+
+test('a day starts at midnight, also across a change of the clocks', () => {
+  const noon = new Date(2027, 3, 10, 12).getTime()
+  const today = dayStart(noon)
+  expect(new Date(today).getHours()).toBe(0)
+  expect(new Date(dayStart(noon, 30))).toEqual(new Date(2027, 2, 11))
+  expect(dayName(dayStart(noon, 1), today)).toBe('Yesterday')
+  expect(dayName(dayStart(noon, 2), today)).toBe('Thursday 8 April')
 })

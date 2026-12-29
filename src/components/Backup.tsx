@@ -1,6 +1,5 @@
-import { useId } from 'react'
 import { store } from '../store'
-import { BoxIcon, ExportIcon, ImportIcon } from './icons'
+import { ExportIcon, ImportIcon } from './icons'
 
 function exportProjects() {
   const url = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' }))
@@ -12,34 +11,25 @@ function exportProjects() {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** The menu for saving every project to a file and loading them from one. */
-export function Backup({ onImport }: { onImport: () => void }) {
-  const id = useId()
+type Props = { menuId: string; onImport: () => void }
+
+/** Saving every project to a file and loading them from one, for the dock's menu. */
+export function Backup({ menuId, onImport }: Props) {
+  const closes = { popoverTarget: menuId, popoverTargetAction: 'hide' } as const
   return (
-    <>
-      <button type="button" className="button quiet backup" popoverTarget={id}>
-        <BoxIcon />
-        <span>Backup</span>
+    <div>
+      <p>
+        Your projects are saved only in this browser. Export them to keep a copy or to move them to
+        another one.
+      </p>
+      <button type="button" {...closes} onClick={exportProjects}>
+        <ExportIcon />
+        Export to a file
       </button>
-      <div id={id} popover="auto" className="menu">
-        <p>
-          Your projects are saved only in this browser. Export them to keep a copy or to move them to
-          another one.
-        </p>
-        <button
-          type="button"
-          popoverTarget={id}
-          popoverTargetAction="hide"
-          onClick={exportProjects}
-        >
-          <ExportIcon />
-          Export to a file
-        </button>
-        <button type="button" popoverTarget={id} popoverTargetAction="hide" onClick={onImport}>
-          <ImportIcon />
-          Import from a file
-        </button>
-      </div>
-    </>
+      <button type="button" {...closes} onClick={onImport}>
+        <ImportIcon />
+        Import from a file
+      </button>
+    </div>
   )
 }

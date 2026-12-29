@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 /** What fills the app while no project is zoomed in. */
-export type Page = 'board' | 'doing' | 'focus'
+export type Page = 'board' | 'doing' | 'focus' | 'completed'
 
 export const pageHref: Record<Page, string> = {
   board: '#/',
   doing: '#/doing',
   focus: '#/focus',
+  completed: '#/completed',
 }
 export const projectHref = (id: string) => `#/p/${id}`
 
@@ -24,7 +25,7 @@ type Route = {
 function follow(route: Route): Route {
   const openId = /^#\/p\/(.+)$/.exec(location.hash)?.[1]
   if (openId) return { ...route, openId }
-  const pages: Page[] = ['doing', 'focus']
+  const pages: Page[] = ['doing', 'focus', 'completed']
   const page = pages.find((name) => location.hash === pageHref[name]) ?? 'board'
   if (page === route.page) return { ...route, openId: null }
   return { openId: null, page, previous: route.page }

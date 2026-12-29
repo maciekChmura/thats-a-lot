@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Backup } from './components/Backup'
 import { Board } from './components/Board'
 import { findColumn } from './components/columns'
+import { CompletedView } from './components/CompletedView'
 import { DoingView } from './components/DoingView'
 import { FocusView } from './components/FocusView'
 import { PlusIcon } from './components/icons'
-import { LookMenu } from './components/LookMenu'
+import { MoreMenu } from './components/MoreMenu'
 import { ProjectScreen } from './components/ProjectScreen'
 import { Toast } from './components/Toast'
 import { useImport } from './components/useImport'
 import { Views } from './components/Views'
-import { displayName, focusQueue, store, useStore } from './store'
+import { dayStart, useToday } from './days'
+import { completedSince, displayName, focusQueue, store, useStore } from './store'
 import { navigate, pageHref, prefersReducedMotion, projectHref, useRoute } from './useRoute'
 
 export function App() {
@@ -24,6 +25,8 @@ export function App() {
   const open = projects.find((project) => project.id === openId)
   const page = projects.length > 0 ? route.page : 'board'
   const focus = focusQueue(projects)
+  const today = useToday()
+  const completed = completedSince(projects, dayStart(today, 30))
   const undone = projects.flatMap((p) => p.todos).filter((todo) => todo.status !== 'done')
   const counts = {
     board: undone.length,
@@ -61,7 +64,7 @@ export function App() {
   }, [nowhere])
 
   // One step back towards the board.
-  const back = open ? page : page === 'focus' ? route.previous : page === 'doing' ? 'board' : null
+  const back = open ? page : page === 'focus' ? route.previous : page === 'board' ? null : 'board'
   useEffect(() => {
     if (!back) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -99,6 +102,8 @@ export function App() {
         <DoingView projects={projects} morphId={morphId} />
       ) : page === 'focus' ? (
         <FocusView queue={focus} morphId={morphId} />
+      ) : page === 'completed' ? (
+        <CompletedView completed={completed} today={today} />
       ) : (
         <Board
           element={board}
@@ -118,12 +123,7 @@ export function App() {
           {projects.length > 0 && (
             <>
               <Views page={page} counts={focusing ? null : counts} />
-              {!focusing && (
-                <>
-                  <LookMenu look={look} />
-                  <Backup onImport={pickFile} />
-                </>
-              )}
+              {!focusing && <MoreMenu look={look} onImport={pickFile} />}
             </>
           )}
         </div>
