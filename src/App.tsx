@@ -5,6 +5,7 @@ import { CompletedView } from './components/CompletedView'
 import { DoingView } from './components/DoingView'
 import { FocusView } from './components/FocusView'
 import { PlusIcon } from './components/icons'
+import { Minimap } from './components/Minimap'
 import { MoreMenu } from './components/MoreMenu'
 import { ProjectScreen } from './components/ProjectScreen'
 import { Toast } from './components/Toast'
@@ -127,6 +128,9 @@ export function App() {
             </>
           )}
         </div>
+        {projects.length > 0 && !open && page === 'board' && (
+          <Minimap count={projects.length} board={board} columnWidth={look.width} />
+        )}
         {projects.length > 0 && (open || page === 'board') && (
           <button type="button" className="button primary" onClick={createProject}>
             <PlusIcon />

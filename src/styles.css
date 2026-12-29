@@ -1255,15 +1255,17 @@ svg {
 
 .dock {
   display: grid;
-  grid-template-columns: 1fr auto;
+  /* The minimap is in the middle of the window while there is room for that. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: 28px;
   /* As with "New project", also on the pages without it, so the switch stays put. */
   min-height: 72px;
   padding: 0 var(--edge) 28px;
 }
 
 .dock > .button {
+  grid-column: 3;
   justify-self: end;
 }
 
@@ -1315,6 +1317,49 @@ svg {
 
 .more {
   anchor-name: --more;
+}
+
+/* Minimap */
+
+.minimap {
+  min-width: 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  touch-action: none;
+}
+
+/* Also when the mouse leaves it halfway through a drag. */
+.minimap,
+.app:has(.minimap:active) * {
+  cursor: col-resize;
+}
+
+.minimap-track {
+  position: relative;
+  display: flex;
+  /* A share of each tile, so that any number of them fits. */
+  gap: min(3px, 14% / var(--count));
+  width: min(var(--count) * 24px, 400px);
+  max-width: 100%;
+}
+
+.tile {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  border-radius: min(5px, 25%);
+  background: var(--control);
+}
+
+.minimap-frame {
+  position: absolute;
+  inset-block: -3px;
+  left: calc(100% * var(--from) - 3px);
+  width: calc(100% * var(--size) + 6px);
+  border: 2px solid var(--blue);
+  border-radius: 8px;
 }
 
 /* Menu */
@@ -1644,11 +1689,19 @@ svg {
   }
 
   .dock {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
     min-height: 60px;
     padding-bottom: 16px;
   }
 
+  /* There is no room, and a swipe does the same. */
+  .minimap {
+    display: none;
+  }
+
   .dock > .button {
+    grid-column: 2;
     width: 44px;
     padding: 0;
     justify-content: center;
