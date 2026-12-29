@@ -15,8 +15,14 @@ export function LookSettings({ look }: { look: Look }) {
       setColumn({ width: px('--column'), max: Math.min(WIDTH.max, px('--column-max')) })
     }
     read()
+    // Safari can run this before the stylesheet is there, so read again on opening.
+    const menu = ref.current!.closest('[popover]')!
+    menu.addEventListener('beforetoggle', read)
     window.addEventListener('resize', read)
-    return () => window.removeEventListener('resize', read)
+    return () => {
+      menu.removeEventListener('beforetoggle', read)
+      window.removeEventListener('resize', read)
+    }
   }, [look.width])
 
   return (
