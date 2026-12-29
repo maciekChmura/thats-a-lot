@@ -44,7 +44,7 @@ npm run dev
 | `npm test` | Runs the unit tests |
 | `npm run build` | Checks the types and builds the site into `dist` |
 
-`dist` is a plain static site, so any static host can serve it.
+`dist` is a plain static site, so any static host can serve it. In this repository every push to `main` is tested, built and published to Cloudflare Pages.
 
 It is built with React, TypeScript and Vite. [CLAUDE.md](CLAUDE.md) explains the vocabulary, how the data is kept and how the styling works. It is written for coding agents, and is just as useful to people.
 

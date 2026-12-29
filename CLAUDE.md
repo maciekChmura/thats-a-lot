@@ -45,4 +45,6 @@ The look is calm: near-white cards on a cool grey page, soft shadows, one typefa
 
 ## Checking a change
 
+Every push to `main` goes live: `.github/workflows/deploy.yml` runs the tests and the build, then publishes to Cloudflare Pages. So finish the checks below before pushing.
+
 Run `npm test` and `npm run build` (the build also type-checks). Neither one sees layout, scrolling or the zoom, so for UI changes also try it in a browser with one project, with about 40 projects, and with a todo list taller than the window.
